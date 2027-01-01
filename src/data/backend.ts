@@ -243,7 +243,7 @@ export function createLocalBackend(): Backend {
         const now = Date.now()
         const cur = advance(r.state, now)
         const no = check(cur, action)
-        if (no) return { ok: false, reason: refusalText(no, getChar(roomId).defaultName) }
+        if (no) return { ok: false, reason: refusalText(no, getChar(roomId).defaultName, cur) }
         if (action.type === 'feed') {
           if ((r.stock[action.food] ?? 0) < 1) return { ok: false, reason: `${food(action.food).name}หมดแล้ว` }
           r.stock[action.food] -= 1
