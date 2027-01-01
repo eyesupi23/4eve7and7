@@ -2,7 +2,7 @@ import { features } from "../config/features";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getChar, type CharId } from "../sprites";
 import { backend, type Profile, type RoomData } from "../data/backend";
-import { check, hospitalText, inHospital, moodLabel, refusalText, sulkText, sulking, type PetAction } from "../data/rules";
+import { bedHint, check, hospitalText, inHospital, moodLabel, refusalText, sulkText, sulking, type PetAction } from "../data/rules";
 import { traitOf } from "../data/traits";
 import {
   FAVORITE,
@@ -62,7 +62,7 @@ export default function RoomView({ roomId, room, profile }: Props) {
   const start = (type: ActionType, a: PetAction, foodId?: FoodId) => {
     if (busy) return;
     const no = check(state, a);
-    if (no) return refuse(refusalText(no, char.defaultName));
+    if (no) return refuse(refusalText(no, char.defaultName, state));
     setBusy(true);
     window.clearTimeout(busyTimer.current);
     // cleared when the animation finishes (onDone); the timer is only a safety net
@@ -223,6 +223,12 @@ export default function RoomView({ roomId, room, profile }: Props) {
               />
             </CareButton>
           </div>
+          {bedHint(state) && (
+            <p className="mt-2 text-right text-[11px] text-ink/55">
+              <AssetIcon name={state.asleep ? "wake" : "sleep"} className="mr-1 inline size-3 align-[-1px]" />
+              {bedHint(state)}
+            </p>
+          )}
         </Panel>
 
         {/* pantry: feed from the shared stock, buy into it with your own coins */}
