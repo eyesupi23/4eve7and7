@@ -28,6 +28,8 @@ export interface RoomState {
   hospitalFor?: 'energy' | 'full' | null
   /** ความสุข hit 0: won't be patted until this time (ms) */
   sulkUntil?: number | null
+  /** when it was last put to bed (ms), for the WAKE_MIN wait */
+  sleptAt?: number | null
 }
 
 /** change per hour: slow on purpose, a room is looked after by many people */
@@ -46,6 +48,17 @@ export const RECOVER_TO = 40
 /** minutes of sulking after ความสุข runs out, and where it comes back */
 export const SULK_MIN = 15
 export const SULK_RECOVER_TO = 20
+/** bedtime rules (so players don't keep waking / tucking in each other's kid):
+ *  can be put to bed only below `sleepBelow` energy, woken only at `wakeAt` or more AND after WAKE_MIN */
+export const SLEEP_RULES = { normal: { sleepBelow: 30, wakeAt: 50 }, sleepy: { sleepBelow: 50, wakeAt: 90 } }
+export const WAKE_MIN = 15
+export const sleepRules = (roomId: CharId) => SLEEP_RULES[traitOf(roomId).sleepy ? 'sleepy' : 'normal']
+/** minutes until it may be woken (0 = now), Infinity while energy is still under wakeAt */
+export function wakeWait(s: RoomState, now = Date.now()) {
+  const lock = s.sleptAt ? Math.max(0, (s.sleptAt + WAKE_MIN * 60000 - now) / 60000) : 0
+  return s.stats.energy < sleepRules(s.roomId).wakeAt ? Infinity : lock
+}
+
 /** longest gap that is simulated (older rooms just stay at the bottom) */
 const MAX_GAP_MIN = 7 * 24 * 60
 
@@ -176,15 +189,17 @@ export type PetAction =
   | { type: 'sleep' }
   | { type: 'wake' }
 
-export type Refusal = 'asleep' | 'full' | 'tired' | 'awake' | 'clean' | 'hospital' | 'sulk'
+export type Refusal = 'asleep' | 'full' | 'tired' | 'awake' | 'notSleepy' | 'stillSleepy' | 'clean' | 'hospital' | 'sulk'
 
-/** what the pet says when it won't do something; `name` is the pet's name (e.g. เบนิ) */
-export const refusalText = (no: Refusal, name: string): string =>
+/** what the pet says when it won't do something; `name` is the pet's name (e.g. เบนิ), `s` its room (for the bedtime numbers) */
+export const refusalText = (no: Refusal, name: string, s?: RoomState, now = Date.now()): string =>
   ({
     asleep: `ชู่ว… ${name} หลับอยู่น้า~`,
     full: `${name} อิ่มแย้ววว`,
     tired: `${name} เหนื่อยแล้ว เล่นม่ายหวาย (っ˕ -｡)ᶻ 𝗓 𐰁`,
     awake: `${name} ตาสว่างอยู่เลยจ้า`,
+    notSleepy: `${name} ยังไม่ง่วงเลย พาเข้านอนได้ตอนพลังต่ำกว่า ${s ? sleepRules(s.roomId).sleepBelow : 30}%`,
+    stillSleepy: s ? stillSleepyText(name, s, now) : `${name} ยังง่วงอยู่เลย ขอนอนต่ออีกหน่อยน้า`,
     clean: `${name} ยังตัวหอมอยู่เลย 🫧⋆｡˚`,
     hospital: `${name} พักฟื้นอยู่ที่โรงพยาบาลน้า`,
     sulk: sulkText(name),
@@ -195,6 +210,24 @@ export const hospitalText = (name: string, why: RoomState['hospitalFor']) =>
   why === 'full'
     ? `${name} สลบอยู่ เนื่องจากหิวจนหมดแรง ต้องการใช้เวลาพักฟื้นที่โรงพยาบาลสักครู่`
     : `${name} สลบอยู่ เนื่องจากพักผ่อนไม่เพียงพอ ต้องการใช้เวลาพักฟื้นที่โรงพยาบาลสักครู่`
+/** why it can't be woken yet */
+function stillSleepyText(name: string, s: RoomState, now: number) {
+  const { wakeAt } = sleepRules(s.roomId)
+  if (s.stats.energy < wakeAt) return `${name} ยังง่วงอยู่เลย ปลุกได้ตอนพลังถึง ${wakeAt}% ขอนอนต่ออีกหน่อยน้า`
+  return `${name} เพิ่งหลับไป ปลุกได้อีกใน ${Math.ceil(wakeWait(s, now))} นาที`
+}
+/** the hint under the bed button: what's needed to press it */
+export function bedHint(s: RoomState, now = Date.now()) {
+  const { sleepBelow, wakeAt } = sleepRules(s.roomId)
+  if (!s.asleep) return s.stats.energy < sleepBelow ? '' : `พาเข้านอนได้เมื่อพลังต่ำกว่า ${sleepBelow}%`
+  const w = wakeWait(s, now)
+  if (w === 0) return ''
+  if (s.stats.energy < wakeAt) {
+    const lockLeft = s.sleptAt ? Math.ceil((s.sleptAt + WAKE_MIN * 60000 - now) / 60000) : 0
+    return `ปลุกได้เมื่อพลังถึง ${wakeAt}%` + (lockLeft > 0 ? ` และนอนครบ ${WAKE_MIN} นาที` : '')
+  }
+  return `ปลุกได้อีกใน ${Math.ceil(w)} นาที`
+}
 /** what a sulking pet says when touched */
 export const sulkText = (name: string) => `${name} งอนอยู่ อย่ามาจับ รอง้อ ${SULK_MIN} นาที`
 
@@ -202,11 +235,11 @@ export const sulkText = (name: string) => `${name} งอนอยู่ อย�
 export function check(s: RoomState, a: PetAction, now = Date.now()): Refusal | null {
   if (inHospital(s, now)) return 'hospital'
   if (a.type === 'pet' && sulking(s, now)) return 'sulk'
-  if (a.type === 'wake') return s.asleep ? null : 'awake'
+  if (a.type === 'wake') return !s.asleep ? 'awake' : wakeWait(s, now) > 0 ? 'stillSleepy' : null
   if (s.asleep) return 'asleep'
   if (a.type === 'feed' && s.stats.full >= 95) return 'full'
   if (a.type === 'play' && s.stats.energy < 15) return 'tired'
-  if (a.type === 'sleep' && s.stats.energy >= 90 && !traitOf(s.roomId).sleepAnytime) return 'awake'
+  if (a.type === 'sleep' && s.stats.energy >= sleepRules(s.roomId).sleepBelow) return 'notSleepy'
   if (a.type === 'clean' && s.stats.clean >= 98 && !s.poops.length && !traitOf(s.roomId).bathAnytime) return 'clean'
   return null
 }
@@ -215,7 +248,7 @@ export function check(s: RoomState, a: PetAction, now = Date.now()): Refusal | n
 export function apply(s: RoomState, a: PetAction): RoomState {
   const stats = { ...s.stats }
   const bump = (k: StatKey, n: number) => (stats[k] = clamp(round1(stats[k] + n)))
-  let { poops, asleep, poopClock } = s
+  let { poops, asleep, poopClock, sleptAt } = s
   const tr = traitOf(s.roomId)
   switch (a.type) {
     case 'feed': {
@@ -242,12 +275,13 @@ export function apply(s: RoomState, a: PetAction): RoomState {
       break
     case 'sleep':
       asleep = true
+      sleptAt = s.updatedAt
       break
     case 'wake':
       asleep = false
       break
   }
-  return { ...s, stats, poops, asleep, poopClock }
+  return { ...s, stats, poops, asleep, poopClock, sleptAt }
 }
 
 export function mood(stats: Stats) {
