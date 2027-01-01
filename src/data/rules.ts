@@ -50,7 +50,7 @@ export const SULK_MIN = 15
 export const SULK_RECOVER_TO = 20
 /** bedtime rules (so players don't keep waking / tucking in each other's kid):
  *  can be put to bed only below `sleepBelow` energy, woken only at `wakeAt` or more AND after WAKE_MIN */
-export const SLEEP_RULES = { normal: { sleepBelow: 30, wakeAt: 50 }, sleepy: { sleepBelow: 50, wakeAt: 90 } }
+export const SLEEP_RULES = { normal: { sleepBelow: 30, wakeAt: 50 }, sleepy: { sleepBelow: 50, wakeAt: 70 } }
 export const WAKE_MIN = 15
 export const sleepRules = (roomId: CharId) => SLEEP_RULES[traitOf(roomId).sleepy ? 'sleepy' : 'normal']
 /** minutes until it may be woken (0 = now), Infinity while energy is still under wakeAt */
