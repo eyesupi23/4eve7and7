@@ -171,7 +171,7 @@ export default function RoomView({ roomId, room, profile }: Props) {
       <div
         // closed while at the hospital: nothing to press
         {...(hosp ? ({ inert: "" } as object) : {})}
-        className={`grid gap-4 ${hosp ? "pointer-events-none opacity-50 grayscale" : ""} ${features.coRaising ? "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.8fr)]" : "lg:grid-cols-2"}`}
+        className={`grid grid-cols-[minmax(0,1fr)] gap-4 ${hosp ? "pointer-events-none opacity-50 grayscale" : ""} ${features.coRaising ? "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.8fr)]" : "lg:grid-cols-2"}`}
       >
         {/* status + care */}
         <Panel label={`สถานะของ${char.defaultName}`}>
@@ -260,7 +260,7 @@ export default function RoomView({ roomId, room, profile }: Props) {
                 >
                   <FoodIcon food={f.id} className="w-8 shrink-0" />
                   <div className="min-w-0 flex-1 leading-tight">
-                    <p className="truncate text-sm font-semibold">
+                    <p className="text-sm font-semibold">
                       {f.name}{" "}
                       {isFav && (
                         <span className="text-xs" style={{ color: accentDark }}>
