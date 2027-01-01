@@ -22,7 +22,7 @@ export interface Trait {
   feedLove?: number
   /** ความสุข from playing ball (normal 12) */
   playLove?: number
-  /** energy used by playing ball (normal 8) */
+  /** energy used by playing ball (normal 3) */
   playEnergy?: number
   /** ความสุข from a pat on the head (normal 3) */
   petLove?: number
@@ -51,7 +51,7 @@ export const TRAITS: Record<CharId, Trait> = {
     desc: 'ชอบเล่นมากกก พลังเหลือล้น เหนื่อยยากแต่ก็ขี้เหงามากเช่นกัน',
     decay: { love: 1.3 },
     playLove: 18,
-    playEnergy: 6,
+    playEnergy: 2,
   },
   capi: {
     label: 'ชอบเต้นบีบอย แต่บีบอยก็หิวเป็น',
@@ -65,7 +65,7 @@ export const TRAITS: Record<CharId, Trait> = {
     desc: 'มาเล่นด้วยกันเยอะๆ น้า พลังของ OTTER สามารถเล่นได้ท้างงงวัน',
     decay: { love: 1.3 },
     playLove: 18,
-    playEnergy: 6,
+    playEnergy: 2,
   },
   bb: {
     label: 'รักสะอาดแถมมาดเก่ง',
