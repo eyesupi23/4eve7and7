@@ -59,7 +59,7 @@ create table public.traits (
   feed_full      real not null default 1,   -- multiplies a food's full_gain
   feed_love      real not null default 0,   -- extra love from any food
   play_love      real not null default 12,
-  play_energy    real not null default 8,
+  play_energy    real not null default 3,
   pet_love       real not null default 3,
   clean_love     real not null default 0,
   poop_dirt      real not null default 1    -- multiplies the dirt from each poop
@@ -107,13 +107,13 @@ insert into public.rooms (id, favorite_food) values
   ('benbo', 'salmon'), ('fasol', 'salmon'), ('ryu', 'ramen');
 
 insert into public.traits (room_id, label, full_decay, energy_decay, love_decay, clean_decay, sleep_anytime, bath_anytime, feed_full, feed_love, play_love, play_energy, pet_love, clean_love, poop_dirt) values
-  ('ryu',    'ขี้เหงา',   1,   1,    1.6, 1, false, false, 1,   0, 15, 8, 5, 0, 1),
-  ('fasol',  'ชอบนอน',   1,   1.75, 1,   1, true, false,  1,   0, 12, 8, 3, 0, 1),
-  ('beni',   'ชอบเล่น',   1,   1,    1.3, 1, false, false, 1,   0, 18, 6, 3, 0, 1),
-  ('capi',   'ชอบกิน',   1.5, 1,    1,   1, false, false, 1.2, 3, 12, 8, 3, 0, 1),
-  ('peachy', 'ชอบเล่น',   1,   1,    1.3, 1, false, false, 1,   0, 18, 6, 3, 0, 1),
-  ('bb',     'รักสะอาด', 1,   1,    1,   2, false, true, 1,   0, 12, 8, 3, 8, 1.5),
-  ('benbo',  'ชอบกิน',   1.5, 1,    1,   1, false, false, 1.2, 3, 12, 8, 3, 0, 1);
+  ('ryu',    'ขี้เหงา',   1,   1,    1.6, 1, false, false, 1,   0, 15, 3, 5, 0, 1),
+  ('fasol',  'ชอบนอน',   1,   1.75, 1,   1, true, false,  1,   0, 12, 3, 3, 0, 1),
+  ('beni',   'ชอบเล่น',   1,   1,    1.3, 1, false, false, 1,   0, 18, 2, 3, 0, 1),
+  ('capi',   'ชอบกิน',   1.5, 1,    1,   1, false, false, 1.2, 3, 12, 3, 3, 0, 1),
+  ('peachy', 'ชอบเล่น',   1,   1,    1.3, 1, false, false, 1,   0, 18, 2, 3, 0, 1),
+  ('bb',     'รักสะอาด', 1,   1,    1,   2, false, true, 1,   0, 12, 3, 3, 8, 1.5),
+  ('benbo',  'ชอบกิน',   1.5, 1,    1,   1, false, false, 1.2, 3, 12, 3, 3, 0, 1);
 
 insert into public.room_stock (room_id, food_id, qty)
 select r.id, f.id,
@@ -150,7 +150,7 @@ declare
   t public.traits;
 begin
   select * into t from traits where room_id = r.id;
-  if t.room_id is null then t := row(r.id, '', 1, 1, 1, 1, false, false, 1, 0, 12, 8, 3, 0, 1)::public.traits; end if;
+  if t.room_id is null then t := row(r.id, '', 1, 1, 1, 1, false, false, 1, 0, 12, 3, 3, 0, 1)::public.traits; end if;
   while left_min > 1e-9 loop
     -- in hospital: everything on hold until it's over
     if r.hospital_until is not null then
@@ -253,7 +253,7 @@ begin
   if r.id is null then raise exception 'no such room'; end if;
   r := room_advance(r, now());
   select * into t from traits where room_id = p_room;
-  if t.room_id is null then t := row(p_room, '', 1, 1, 1, 1, false, false, 1, 0, 12, 8, 3, 0, 1)::public.traits; end if;
+  if t.room_id is null then t := row(p_room, '', 1, 1, 1, 1, false, false, 1, 0, 12, 3, 3, 0, 1)::public.traits; end if;
 
   -- refusals (same as rules.ts → check())
   if r.hospital_until is not null and now() < r.hospital_until then raise exception 'พักฟื้นอยู่ที่โรงพยาบาลน้า';
