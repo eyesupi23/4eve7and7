@@ -12,8 +12,8 @@ export interface Trait {
   desc: string
   /** multiplies how fast each stat drops (1 = normal), awake and asleep */
   decay?: Partial<Stats>
-  /** never says "ยังไม่ง่วง": can be put to bed any time */
-  sleepAnytime?: boolean
+  /** loves sleeping: goes to bed earlier (energy under 50, not 30) and only wakes at 90 (not 50), see rules.ts SLEEP_RULES */
+  sleepy?: boolean
   /** never says "ยังตัวหอมอยู่": can have a bath any time, even when the bar is full */
   bathAnytime?: boolean
   /** multiplies the ความอิ่ม a food gives (normal 1) */
@@ -42,9 +42,9 @@ export const TRAITS: Record<CharId, Trait> = {
   },
   fasol: {
     label: 'ชอบทเวิร์ค แต่ก็ชอบนอน',
-    desc: 'พลังหมดเร็ว ง่วงง่าย พาเข้านอนได้ทุกเมื่อแม้หลอดพลังเต็ม',
+    desc: 'พลังหมดเร็ว ง่วงง่าย พาเข้านอนได้ตั้งแต่พลังต่ำกว่า 50% แต่ปลุกยาก ต้องนอนจนพลังถึง 90%',
     decay: { energy: 1.75 },
-    sleepAnytime: true,
+    sleepy: true,
   },
   beni: {
     label: 'ชอบกระโดดและชอบให้คนมากระโดดด้วยกัน',
