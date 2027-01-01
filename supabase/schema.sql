@@ -42,6 +42,7 @@ create table public.rooms (
   hospital_until timestamptz,                    -- passed out (energy / fullness hit 0): closed until then
   hospital_for   text check (hospital_for in ('energy', 'full')),  -- which gauge comes back at 40
   sulk_until     timestamptz,                    -- love hit 0: won't be patted until then
+  slept_at       timestamptz,                    -- last put to bed: can't be woken for 15 minutes
   updated_at     timestamptz not null default now()
 );
 
@@ -53,7 +54,7 @@ create table public.traits (
   energy_decay   real not null default 1,
   love_decay     real not null default 1,
   clean_decay    real not null default 1,
-  sleep_anytime  boolean not null default false,
+  sleep_anytime  boolean not null default false,  -- "loves sleeping": bed under 50 energy (not 30), wakes at 90 (not 50)
   bath_anytime   boolean not null default false,  -- can have a bath even when the bar is full
   feed_full      real not null default 1,   -- multiplies a food's full_gain
   feed_love      real not null default 0,   -- extra love from any food
@@ -258,11 +259,19 @@ begin
   if r.hospital_until is not null and now() < r.hospital_until then raise exception 'พักฟื้นอยู่ที่โรงพยาบาลน้า';
   elsif p_action = 'pet' and r.sulk_until is not null and now() < r.sulk_until then raise exception 'งอนอยู่ อย่ามาจับ รอง้อ 15 นาที';
   elsif p_action = 'wake' then
-    if not r.asleep then raise exception 'ยังไม่ง่วงเลย'; end if;
+    -- bedtime rules (same as rules.ts SLEEP_RULES / WAKE_MIN)
+    if not r.asleep then raise exception 'ตาสว่างอยู่เลยจ้า'; end if;
+    if r.energy < (case when t.sleep_anytime then 90 else 50 end) then
+      raise exception 'ยังง่วงอยู่เลย ปลุกได้ตอนพลังถึง % %%', (case when t.sleep_anytime then 90 else 50 end);
+    end if;
+    if r.slept_at is not null and now() < r.slept_at + interval '15 minutes' then
+      raise exception 'เพิ่งหลับไป ปลุกได้อีกใน % นาที', ceil(extract(epoch from r.slept_at + interval '15 minutes' - now()) / 60);
+    end if;
   elsif r.asleep then raise exception 'ชู่ว… หลับอยู่';
   elsif p_action = 'feed' and r.fullness >= 95 then raise exception 'อิ่มแล้วว';
   elsif p_action = 'play' and r.energy < 15 then raise exception 'เหนื่อยแล้ว ขอนอนก่อน';
-  elsif p_action = 'sleep' and r.energy >= 90 and not t.sleep_anytime then raise exception 'ยังไม่ง่วงเลย';
+  elsif p_action = 'sleep' and r.energy >= (case when t.sleep_anytime then 50 else 30 end) then
+    raise exception 'ยังไม่ง่วงเลย พาเข้านอนได้ตอนพลังต่ำกว่า % %%', (case when t.sleep_anytime then 50 else 30 end);
   elsif p_action = 'clean' and r.clean >= 98 and jsonb_array_length(r.poops) = 0 and not t.bath_anytime then raise exception 'สะอาดอยู่แล้วน้า';
   end if;
 
@@ -290,14 +299,14 @@ begin
       r.poops := '[]';
       r.poop_clock := 0;  -- start the poop timer over, or one drops right after cleaning
       label := 'อาบน้ำให้';
-    when 'sleep' then r.asleep := true;  label := 'พาเข้านอน';
+    when 'sleep' then r.asleep := true;  r.slept_at := now(); label := 'พาเข้านอน';
     when 'wake'  then r.asleep := false; label := 'ปลุก';
     else raise exception 'unknown action %', p_action;
   end case;
 
   update rooms set fullness = r.fullness, energy = r.energy, love = r.love, clean = r.clean, asleep = r.asleep,
                    poops = r.poops, poop_clock = r.poop_clock, hospital_until = r.hospital_until,
-                   hospital_for = r.hospital_for, sulk_until = r.sulk_until, updated_at = r.updated_at
+                   hospital_for = r.hospital_for, sulk_until = r.sulk_until, slept_at = r.slept_at, updated_at = r.updated_at
   where id = p_room;
   if label is not null then
     insert into room_events (room_id, user_id, user_name, text) values (p_room, me.id, me.name, label);
