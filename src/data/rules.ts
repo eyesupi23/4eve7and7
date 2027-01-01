@@ -198,8 +198,8 @@ export const refusalText = (no: Refusal, name: string, s?: RoomState, now = Date
     full: `${name} อิ่มแย้ววว`,
     tired: `${name} เหนื่อยแล้ว เล่นม่ายหวาย (っ˕ -｡)ᶻ 𝗓 𐰁`,
     awake: `${name} ตาสว่างอยู่เลยจ้า`,
-    notSleepy: `${name} ยังไม่ง่วงเลย พาเข้านอนได้ตอนพลังต่ำกว่า ${s ? sleepRules(s.roomId).sleepBelow : 30}%`,
-    stillSleepy: s ? stillSleepyText(name, s, now) : `${name} ยังง่วงอยู่เลย ขอนอนต่ออีกหน่อยน้า`,
+    notSleepy: `${name} ยังไม่ง่วงเลย ไว้ค่อยนอนน้า~`,
+    stillSleepy: s ? stillSleepyText(name, s, now) : `${name} ยังง่วงอยู่เลย ขอนอนต่ออีกหน่อยน้าzZ`,
     clean: `${name} ยังตัวหอมอยู่เลย 🫧⋆｡˚`,
     hospital: `${name} พักฟื้นอยู่ที่โรงพยาบาลน้า`,
     sulk: sulkText(name),
@@ -213,7 +213,7 @@ export const hospitalText = (name: string, why: RoomState['hospitalFor']) =>
 /** why it can't be woken yet */
 function stillSleepyText(name: string, s: RoomState, now: number) {
   const { wakeAt } = sleepRules(s.roomId)
-  if (s.stats.energy < wakeAt) return `${name} ยังง่วงอยู่เลย ปลุกได้ตอนพลังถึง ${wakeAt}% ขอนอนต่ออีกหน่อยน้า`
+  if (s.stats.energy < wakeAt) return `${name} ยังง่วงอยู่เลย ปลุกได้ตอนพลังถึง ${wakeAt}% นะค้าบ`
   return `${name} เพิ่งหลับไป ปลุกได้อีกใน ${Math.ceil(wakeWait(s, now))} นาที`
 }
 /** the hint under the bed button: what's needed to press it */
@@ -260,7 +260,7 @@ export function apply(s: RoomState, a: PetAction): RoomState {
     }
     case 'play':
       bump('love', tr.playLove ?? 12)
-      bump('energy', -(tr.playEnergy ?? 8))
+      bump('energy', -(tr.playEnergy ?? 3))
       bump('full', -3)
       break
     case 'pet':
