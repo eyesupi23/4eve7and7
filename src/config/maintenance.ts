@@ -5,11 +5,11 @@
  *          false = เว็บเปิดปกติ
  */
 export const maintenance = {
-  enabled: true as boolean,
+  enabled: false as boolean,
   /** หัวข้อบนป้ายแขวนผนัง */
   title: 'บ้านปิดปรับปรุงing',
   /** ข้อความใต้ป้าย ขึ้นบรรทัดใหม่ด้วย \n */
-  message: 'ขอแก้ไขเรื่องหลับๆ ตื่นๆ ของเด็กๆ สักครูนะคะะ',
+  message: 'ขออนุญาตเก็บกวาดห้องสักครู่นะคะะ',
   /**
    * คำพูดใน bubble ของเมมเบอร์ (เรียงตามลำดับ members ใน src/components/hall/PixelMember.tsx:
    * Mind, Jorin, Taaom, Hannah, Fai, Punch, Aheye)
