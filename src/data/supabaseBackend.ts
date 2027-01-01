@@ -28,6 +28,7 @@ type RoomRow = {
   hospital_until: string | null
   hospital_for: 'energy' | 'full' | null
   sulk_until: string | null
+  slept_at: string | null
 }
 type StockRow = { room_id: CharId; food_id: FoodId; qty: number }
 type EventRow = { id: number; room_id: CharId; user_name: string; text: string; created_at: string }
@@ -46,6 +47,7 @@ function toState(r: RoomRow): RoomState {
     hospitalUntil: ms(r.hospital_until),
     hospitalFor: r.hospital_for,
     sulkUntil: ms(r.sulk_until),
+    sleptAt: ms(r.slept_at),
   }
 }
 const toEvent = (e: EventRow): RoomEvent => ({ id: String(e.id), userName: e.user_name, text: e.text, at: Date.parse(e.created_at) })
@@ -164,8 +166,9 @@ export function createSupabaseBackend(url: string, key: string): Backend {
 
     async act(roomId, action) {
       // same check as the server first, so the refusal can use the kid's name
-      const no = check(advance(rooms[roomId].state), action)
-      if (no) return { ok: false, reason: refusalText(no, getChar(roomId).defaultName) }
+      const cur = advance(rooms[roomId].state)
+      const no = check(cur, action)
+      if (no) return { ok: false, reason: refusalText(no, getChar(roomId).defaultName, cur) }
       const { data, error } = await sb.rpc('room_act', {
         p_room: roomId,
         p_action: action.type,
