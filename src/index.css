@@ -1,0 +1,234 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: Mali, system-ui, sans-serif;
+  --color-hat: #d9849a;
+  --color-hat-dark: #b5627a;
+  --color-belly: #ffeea0;
+  --color-ink: #4a3530;
+  --color-lcd: #fff8ec;
+  /* warm cream instead of pure white everywhere */
+  --color-white: #fffaf1;
+  --animate-float-up: float-up 1.2s ease-out forwards;
+  --animate-zzz: zzz 2.4s ease-in-out forwards;
+  --animate-pop: pop 0.5s ease-out;
+  --animate-bob: bob 0.5s ease-in-out infinite;
+  --animate-wobble: wobble 2.6s ease-in-out infinite;
+  --animate-drift: drift 14s linear infinite;
+  --animate-flicker: flicker 1.4s steps(3, end) infinite;
+  --animate-twinkle: twinkle 3.2s steps(2, end) infinite;
+  --animate-note: note 3.6s steps(12, end) infinite;
+  --animate-snow: snow 11s steps(90, end) infinite;
+  --animate-sway: sway 1.6s steps(2, end) infinite;
+  --animate-confetti: confetti 2.8s steps(28, end) infinite;
+  --animate-shake: shake 0.35s steps(4, end);
+  --animate-peek: peek 0.18s steps(3, end) both;
+  --animate-star: star 0.5s steps(5, end) both;
+  --animate-hop: hop 0.9s ease-in-out infinite;
+  --animate-hop-shadow: hop-shadow 0.9s ease-in-out infinite;
+
+  /* the hall's warm house palette */
+  --color-wall: #f1e5d1;
+  --color-wall-dark: #e7d7bd;
+  --color-roof: #c27c74;
+  --color-roof-dark: #9c5c58;
+  --color-wood: #a87b57;
+  --color-wood-light: #caa07a;
+  --color-wood-dark: #745038;
+  --color-mint-dark: #7f9a74;
+  --color-paper: #fbf3e4;
+  --color-glow: #f3cf8e;
+  --color-ember: #e39a63;
+  --color-rug: #b8a8c8;
+  --color-rug-dark: #91809f;
+  --color-blush: #e9b8b3;
+  --color-butter: #f0da9e;
+  --color-sage: #a8bf9c;
+  --color-dusty: #a9bccd;
+  --color-skysoft: #c9dce6;
+  --color-brick: #c99079;
+  --color-brick-dark: #a8705c;
+  --color-holly: #b9625f;
+  --color-pine: #6f8f6a;
+  --color-snow: #fbf7f0;
+  --color-night: #6f7d99;
+
+  @keyframes float-up {
+    0% { transform: translate(-50%, 0) scale(0.6); opacity: 0; }
+    15% { opacity: 1; }
+    100% { transform: translate(calc(-50% + var(--dx, 0px)), -70px) scale(1.1); opacity: 0; }
+  }
+  @keyframes zzz {
+    0% { transform: translate(0, 0) scale(0.5); opacity: 0; }
+    20% { opacity: 1; }
+    100% { transform: translate(28px, -60px) scale(1.2); opacity: 0; }
+  }
+  @keyframes pop {
+    0% { transform: scale(0.4); opacity: 0; }
+    70% { transform: scale(1.1); opacity: 1; }
+    100% { transform: scale(1); }
+  }
+  @keyframes bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+  @keyframes drift {
+    0% { transform: translate(0, -10px); }
+    50% { transform: translate(14px, 600px); }
+    100% { transform: translate(-6px, 1200px); }
+  }
+  @keyframes flicker {
+    0%, 100% { transform: scaleY(1); opacity: 1; }
+    33% { transform: scaleY(1.25); opacity: 0.85; }
+    66% { transform: scaleY(0.9); opacity: 1; }
+  }
+  @keyframes sway {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-2px); }
+  }
+  @keyframes snow {
+    0% { transform: translate(0, -12px); }
+    50% { transform: translate(var(--drift, 10px), 52vh); }
+    100% { transform: translate(0, 105vh); }
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.25; }
+  }
+  @keyframes note {
+    0% { transform: translate(0, 0); opacity: 0; }
+    15% { opacity: 1; }
+    100% { transform: translate(var(--drift, 8px), -56px); opacity: 0; }
+  }
+  @keyframes wobble {
+    0%, 100% { transform: rotate(-2deg); }
+    50% { transform: rotate(2deg); }
+  }
+  @keyframes confetti {
+    0% { transform: translate(0, -10vh) rotate(0deg); }
+    100% { transform: translate(var(--drift, 20px), 110vh) rotate(540deg); }
+  }
+  @keyframes hop {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-38%); }
+  }
+  @keyframes hop-shadow {
+    0%, 100% { transform: scaleX(1); opacity: 1; }
+    50% { transform: scaleX(0.55); opacity: 0.5; }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+  @keyframes peek {
+    from { transform: translateY(70%); }
+    to { transform: translateY(0); }
+  }
+  @keyframes star {
+    0% { transform: scale(0) rotate(-30deg); }
+    70% { transform: scale(1.25) rotate(8deg); }
+    100% { transform: scale(1) rotate(0); }
+  }
+}
+
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: #e7d8bd;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+:root[data-theme=light] body { background: #e7d8bd; }
+button:focus-visible { outline: 3px solid var(--color-hat); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ---------- 8-bit theme ---------- */
+.pixelated { image-rendering: pixelated; image-rendering: crisp-edges; }
+[data-retro] { font-family: "Chakra Petch", Mali, system-ui, sans-serif; }
+[data-retro] img { image-rendering: pixelated; }
+/* thumbnails are drawn smaller than the art: shrink smoothly instead of dropping pixels */
+[data-retro] img.thumb { image-rendering: auto; }
+/* no curves anywhere */
+[data-retro] *,
+[data-retro] *::before,
+[data-retro] *::after { border-radius: 0 !important; }
+/* soft shadows become hard offset shadows */
+[data-retro] .shadow-sm,
+[data-retro] .shadow-md { box-shadow: 3px 3px 0 rgba(74, 53, 48, 0.16) !important; }
+[data-retro] .retro-box { border: 3px solid #745038; box-shadow: 5px 5px 0 rgba(74, 53, 48, 0.14) !important; }
+/* stat bars split into blocks */
+[data-retro] .retro-bar { border: 2px solid #8a6a58; height: 16px; background: #fbf1e2; }
+[data-retro] .retro-bar > div {
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 8px);
+  mask: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 8px);
+  transition-timing-function: steps(12);
+}
+/* chunky step animations */
+[data-retro] .animate-float-up { animation-timing-function: steps(16); }
+[data-retro] .animate-zzz { animation-timing-function: steps(12); }
+[data-retro] .animate-bob,
+[data-retro] .animate-wobble { animation-timing-function: steps(4); }
+
+/* ---------- the hall (pixel house) ---------- */
+/* round things the hall really wants round (the 8-bit rule above squares everything else) */
+[data-retro] .rounded-full { border-radius: 9999px !important; }
+[data-retro] .rounded-\[50\%\] { border-radius: 50% !important; }
+[data-retro] .rounded-b-\[50\%\] { border-bottom-left-radius: 50% !important; border-bottom-right-radius: 50% !important; }
+[data-retro] .rounded-\[2px\] { border-radius: 2px !important; }
+
+/* notched pixel frame: shadows on all 4 sides make stepped corners */
+.px-frame-flat {
+  --px: 4px;
+  --frame: var(--color-ink);
+  margin: var(--px);
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--frame),
+    0 var(--px) 0 0 var(--frame),
+    calc(var(--px) * -1) 0 0 0 var(--frame),
+    var(--px) 0 0 0 var(--frame);
+}
+/* soft striped cream wallpaper with little dots */
+.wallpaper {
+  background-color: var(--color-wall);
+  background-image:
+    radial-gradient(circle at 50% 50%, var(--color-blush) 1.5px, transparent 2px),
+    linear-gradient(90deg, var(--color-wall-dark) 0 22px, transparent 22px 44px);
+  background-size: 44px 44px, 44px 100%;
+  background-position: 0 10px, 0 0;
+}
+.bricks {
+  background-color: var(--color-brick);
+  background-image:
+    linear-gradient(var(--color-brick-dark) 2px, transparent 2px),
+    linear-gradient(90deg, var(--color-brick-dark) 2px, transparent 2px),
+    linear-gradient(90deg, var(--color-brick-dark) 2px, transparent 2px);
+  background-size: 100% 12px, 24px 24px, 24px 24px;
+  background-position: 0 0, 0 0, 12px 12px;
+}
+.wood-floor {
+  background-color: var(--color-wood-light);
+  background-image:
+    linear-gradient(var(--color-wood) 3px, transparent 3px),
+    linear-gradient(90deg, var(--color-wood) 3px, transparent 3px);
+  background-size: 100% 18px, 96px 18px;
+}
+/* stepped arch (doors, windows, fireplace) */
+.px-arch {
+  clip-path: polygon(
+    0 100%, 0 30%, 6% 30%, 6% 18%, 14% 18%, 14% 9%, 26% 9%, 26% 3%, 38% 3%, 38% 0,
+    62% 0, 62% 3%, 74% 3%, 74% 9%, 86% 9%, 86% 18%, 94% 18%, 94% 30%, 100% 30%, 100% 100%
+  );
+}
+
+/* a member's mouth: smile <-> calling, swapped */
+.sing-a,
+.sing-b {
+  animation: sing 0.5s steps(1, end) infinite;
+  animation-delay: var(--sing-delay, 0s);
+}
+.sing-b { animation-name: sing-alt; }
+@keyframes sing { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes sing-alt { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
