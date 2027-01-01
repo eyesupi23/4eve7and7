@@ -261,8 +261,8 @@ begin
   elsif p_action = 'wake' then
     -- bedtime rules (same as rules.ts SLEEP_RULES / WAKE_MIN)
     if not r.asleep then raise exception 'ตาสว่างอยู่เลยจ้า'; end if;
-    if r.energy < (case when t.sleep_anytime then 90 else 50 end) then
-      raise exception 'ยังง่วงอยู่เลย ปลุกได้ตอนพลังถึง % %%', (case when t.sleep_anytime then 90 else 50 end);
+    if r.energy < (case when t.sleep_anytime then 70 else 50 end) then
+      raise exception 'ยังง่วงอยู่เลย ปลุกได้ตอนพลังถึง % %%', (case when t.sleep_anytime then 70 else 50 end);
     end if;
     if r.slept_at is not null and now() < r.slept_at + interval '15 minutes' then
       raise exception 'เพิ่งหลับไป ปลุกได้อีกใน % นาที', ceil(extract(epoch from r.slept_at + interval '15 minutes' - now()) / 60);
