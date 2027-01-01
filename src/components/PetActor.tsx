@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MutableRefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
 import { canWave, frameAt, getChar, poseFrames, type CharId, type Pose } from '../sprites'
 import { pixelSize, pixelSrc, sleepKey, SPRITE_H } from '../pixel'
 import { mood, needText, sulkText, sulking, topNeed, type RoomState } from '../data/rules'
@@ -108,6 +108,9 @@ export default function PetActor({ room, name, lane, slot, metrics, selected, ma
     pendingFood: undefined as FoodId | undefined,
   })
 
+  // the speech bubble's real width, so a long line is pushed back inside the room
+  const bubbleRef = useRef<HTMLDivElement>(null)
+  const [bubbleW, setBubbleW] = useState(140)
   const [view, setView] = useState<View>({
     x: pet.current.x, face: pet.current.face, src: poseFrames(char, 'idle')[0] ?? '', hop: 0, wob: 0, breathe: 1,
     carrot: null, ball: null, sweep: null, bubble: null,
@@ -404,6 +407,10 @@ export default function PetActor({ room, name, lane, slot, metrics, selected, ma
   const md = mood(room.stats)
   const accent = char.theme[1]
 
+  useLayoutEffect(() => {
+    if (bubbleRef.current) setBubbleW(bubbleRef.current.offsetWidth)
+  }, [view.bubble, area.w])
+
   return (
     <>
       {/* poops */}
@@ -508,9 +515,11 @@ export default function PetActor({ room, name, lane, slot, metrics, selected, ma
       {view.bubble && (
         <div
           key={view.bubble}
-          className={`pointer-events-none absolute -translate-x-1/2 -translate-y-full animate-pop whitespace-nowrap rounded-2xl border-2 bg-white px-3 py-1 text-[clamp(12px,3.2vw,15px)] font-semibold text-ink shadow-sm border-ink`}
+          ref={bubbleRef}
+          className={`pointer-events-none absolute w-max max-w-[calc(100%-16px)] -translate-x-1/2 -translate-y-full animate-pop rounded-2xl border-2 bg-white px-3 py-1 text-center text-[clamp(12px,3.2vw,15px)] font-semibold text-ink shadow-sm border-ink`}
           style={{
-            left: clampN(view.x, 70, Math.max(70, area.w - 70)),
+            // keep the whole bubble inside the room, however long the line is
+            left: clampN(view.x, bubbleW / 2 + 8, Math.max(bubbleW / 2 + 8, area.w - bubbleW / 2 - 8)),
             top: Math.max(40, floor - petH * 0.92),
             zIndex: 950,
           }}
