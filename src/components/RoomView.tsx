@@ -116,10 +116,12 @@ export default function RoomView({ roomId, room, profile }: Props) {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
-      {/* the room */}
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 max-lg:gap-2">
+      {/* the room. Phones / tablets (panels stacked below): it stays pinned to the top of the screen
+          while the gauges and pantry scroll under it, so you can watch the kid eat, bathe, play */}
+      <div className="max-lg:sticky max-lg:top-0 max-lg:z-30 max-lg:bg-[#e7d8bd] max-lg:pt-2 max-lg:pb-2">
       <section
-        className="retro-box relative h-[46vh] min-h-[300px] overflow-hidden"
+        className="retro-box relative h-[46vh] min-h-[300px] overflow-hidden max-lg:h-[40svh] max-lg:min-h-[260px]"
         aria-label={`ห้องของ${char.defaultName}`}
       >
         <Room
@@ -164,6 +166,7 @@ export default function RoomView({ roomId, room, profile }: Props) {
           </p>
         )}
       </section>
+      </div>
 
       <div
         // closed while at the hospital: nothing to press
