@@ -120,6 +120,27 @@ export const Coin = ({ className }: P) => (
   </Icon>
 )
 
+/** silver coin: for the race, dropped into a kid's room */
+export const SilverCoin = ({ className }: P) => (
+  <Icon viewBox="0 0 32 32" className={className}>
+    <circle cx="16" cy="16" r="13" fill="#dfe5ec" stroke="#7c8896" strokeWidth="2" />
+    <circle cx="16" cy="16" r="8.5" fill="none" stroke="#a9b4c0" strokeWidth="2" />
+    <rect x="14" y="10" width="4" height="12" rx="1" fill="#ffffff" />
+  </Icon>
+)
+
+/** pixel crown: the race winner */
+export const Crown = ({ className, style }: P & { style?: React.CSSProperties }) => (
+  <svg viewBox="0 0 18 14" className={className} style={style} aria-hidden="true">
+    <path d="M2 5 L5.5 9 L9 3 L12.5 9 L16 5 L15 12.5 H3 Z" fill="#ffd34d" stroke="#8a5a12" strokeWidth="1.2" strokeLinejoin="round" />
+    <rect x="3" y="10" width="12" height="2.5" fill="#e7a91e" stroke="#8a5a12" strokeWidth="1.2" />
+    <circle cx="2" cy="4" r="1.4" fill="#ffd34d" stroke="#8a5a12" strokeWidth="1" />
+    <circle cx="9" cy="2.2" r="1.4" fill="#ffd34d" stroke="#8a5a12" strokeWidth="1" />
+    <circle cx="16" cy="4" r="1.4" fill="#ffd34d" stroke="#8a5a12" strokeWidth="1" />
+    <rect x="8" y="10.3" width="2" height="1.9" fill="#d9607e" />
+  </svg>
+)
+
 export const Water = ({ className }: P) => (
   <Icon viewBox="0 0 32 32" className={className}>
     <path d="M8 6h16l-2 21H10z" fill="#eef8ff" stroke="#6f9fc4" strokeWidth="1.8" strokeLinejoin="round" />
