@@ -15,11 +15,14 @@ import Room from "./Room";
 import type { Action, ActionType } from "./PetActor";
 import { AssetIcon, Coin, FoodIcon } from "./Icons";
 import { Panel, PixelButton, StatBars } from "./ui";
+import { DonatePanel } from "./Race";
+import { raceWinner, type Race } from "../data/race";
 
 interface Props {
   roomId: CharId;
   room: RoomData;
   profile: Profile;
+  race: Race;
 }
 
 const time = (t: number) =>
@@ -28,7 +31,7 @@ const time = (t: number) =>
     minute: "2-digit",
   });
 
-export default function RoomView({ roomId, room, profile }: Props) {
+export default function RoomView({ roomId, room, profile, race }: Props) {
   const char = getChar(roomId);
   const [accentLight, accent, accentDark] = char.theme;
   const state = room.state;
@@ -126,7 +129,7 @@ export default function RoomView({ roomId, room, profile }: Props) {
       >
         <Room
           // at the hospital: nobody home
-          pets={hosp ? [] : [{ room: state, name: char.defaultName }]}
+          pets={hosp ? [] : [{ room: state, name: char.defaultName, crown: raceWinner(race) === roomId }]}
           active={roomId}
           theme={char.theme}
           action={action}
@@ -173,6 +176,11 @@ export default function RoomView({ roomId, room, profile }: Props) {
         {...(hosp ? ({ inert: "" } as object) : {})}
         className={`grid grid-cols-[minmax(0,1fr)] gap-4 ${hosp ? "pointer-events-none opacity-50 grayscale" : ""} ${features.coRaising ? "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.8fr)]" : "lg:grid-cols-2"}`}
       >
+        {/* the kids' race: drop silver for this kid (only while there is one) */}
+        <div className="empty:hidden lg:col-span-full">
+          <DonatePanel roomId={roomId} race={race} profile={profile} onSay={say} />
+        </div>
+
         {/* status + care */}
         <Panel label={`สถานะของ${char.defaultName}`}>
           <div className="mb-3 flex items-start justify-between gap-2">
@@ -263,7 +271,8 @@ export default function RoomView({ roomId, room, profile }: Props) {
                     <p className="text-sm font-semibold">
                       {f.name}{" "}
                       {isFav && (
-                        <span className="text-xs" style={{ color: accentDark }}>
+                        // drops to its own line on narrow screens instead of widening the row
+                        <span className="inline-block whitespace-nowrap text-xs" style={{ color: accentDark }}>
                           ♥ ของโปรด
                         </span>
                       )}
