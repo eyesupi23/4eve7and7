@@ -9,9 +9,11 @@ import CatchGame from './CatchGame'
 import MemoryGame from './MemoryGame'
 import PeekGame from './PeekGame'
 import FeedGame from './FeedGame'
+import ShuffleGame from './ShuffleGame'
+import MissingGame from './MissingGame'
 import { PixelStar } from './parts'
 
-type GameId = 'catch' | 'memory' | 'peek' | 'feed'
+type GameId = 'catch' | 'memory' | 'peek' | 'feed' | 'shuffle' | 'missing'
 
 const GAMES: { id: GameId; name: string; text: string; time: string; color: string; icon: ReactNode }[] = [
   {
@@ -29,6 +31,14 @@ const GAMES: { id: GameId; name: string; text: string; time: string; color: stri
   {
     id: 'feed', name: 'ป้อนให้ถูก', text: 'เลือกให้ตรง ว่าหลานอยากกินอะไร', time: '25 วิ', color: '#eef5e6',
     icon: <span className="relative block size-full"><span className="px-frame-flat absolute top-0 right-0 grid size-[64%] place-items-center bg-white"><FoodIcon food="ramen" className="w-[72%]" /></span><span className="absolute bottom-[6%] left-[10%] size-2.5 border-2 border-ink bg-white" /></span>,
+  },
+  {
+    id: 'shuffle', name: 'หลานอยู่ไหน?', text: 'จำกล่องที่หลานซ่อน กล่องสลับแล้วแตะให้ถูก', time: '1 นาที', color: '#fdf0e6',
+    icon: <span className="flex size-full items-end justify-center gap-[6%] pb-[10%]">{[0, 1, 2].map((i) => <span key={i} className="grid h-[52%] w-[28%] place-items-center border-2 border-ink bg-[#e0ad84] text-sm font-bold text-ink/60" style={{ translate: i === 1 ? '0 -18%' : undefined }}>?</span>)}</span>,
+  },
+  {
+    id: 'missing', name: 'ใครหายไป?', text: 'จำหลานบนเวที ปิดม่านแล้วใครหายไป', time: '1 นาที', color: '#f8e7ea',
+    icon: <span className="relative block size-full"><span className="absolute inset-x-[4%] top-[4%] h-[30%] border-2 border-ink bg-[repeating-linear-gradient(90deg,#c0455e_0_6px,#a8394f_6px_9px)]" /><span className="absolute inset-x-[4%] bottom-[8%] flex items-end justify-center gap-[6%]">{[0, 1, 2].map((i) => <span key={i} className={`grid h-9 w-[26%] place-items-center border-2 text-sm font-bold ${i === 1 ? 'border-dashed border-ink/50 text-ink/60' : 'border-ink bg-[#f4c6d2]'}`}>{i === 1 ? '?' : ''}</span>)}</span></span>,
   },
 ]
 
@@ -107,6 +117,8 @@ export default function GamesHub({ profile }: { profile: Profile; char?: CharId 
                 {game === 'memory' && <MemoryGame key={round} onEnd={end} onQuit={back} />}
                 {game === 'peek' && <PeekGame key={round} onEnd={end} onQuit={back} />}
                 {game === 'feed' && <FeedGame key={round} onEnd={end} onQuit={back} />}
+                {game === 'shuffle' && <ShuffleGame key={round} onEnd={end} onQuit={back} />}
+                {game === 'missing' && <MissingGame key={round} onEnd={end} onQuit={back} />}
               </>
             ) : (
               <Results score={result.score} coins={result.coins} char={char} capped={result.coins < Math.min(GAME_COIN_CAP, result.score)} canPlay={left > 0} onAgain={() => play(game)} onBack={back} />
