@@ -21,7 +21,7 @@ const poseFiles = import.meta.glob('./assets/characters/*/sprites/*/*.{webp,png,
 }) as Record<string, string>
 
 export type CharId = 'beni' | 'bb' | 'capi' | 'peachy' | 'benbo' | 'fasol' | 'ryu'
-export type Pose = 'idle' | 'run' | 'happy' | 'sleep' | 'wave' | 'eat' | 'play' | 'refuse' | 'wake'
+export type Pose = 'idle' | 'run' | 'happy' | 'sleep' | 'fallAsleep' | 'wave' | 'eat' | 'play' | 'refuse' | 'wake'
 
 /** which `sprites/<folder>` feeds each pose */
 const POSE_FOLDER: Record<Pose, string> = {
@@ -29,6 +29,8 @@ const POSE_FOLDER: Record<Pose, string> = {
   run: 'run',
   happy: 'roll',
   sleep: 'sleep',
+  /** played once when it's put to bed, before the sleep loop (only characters that have it) */
+  fallAsleep: 'fall-asleep',
   wave: 'wave',
   eat: 'hold',
   play: 'swat',
@@ -42,6 +44,7 @@ const FALLBACK: Record<Pose, number[]> = {
   run: [1, 2, 6, 7, 8],
   happy: [3, 4, 5, 4],
   sleep: [5],
+  fallAsleep: [],
   wave: [], // uses placeholder/wave.webp when there is one
   eat: [3, 0],
   play: [3, 4, 5, 4],
