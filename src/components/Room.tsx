@@ -28,6 +28,8 @@ const SOLO: Lane = { bottom: 12, h: 44 }
 export interface RoomPet {
   room: RoomState
   name: string
+  /** won the last race */
+  crown?: boolean
 }
 
 interface Props {
@@ -177,6 +179,7 @@ export default function Room({ pets, active, theme, action, onDone, onSelect }: 
           metrics={metrics}
           selected={p.room.roomId === active}
           marker={!solo}
+          crown={p.crown}
           action={action}
           onDone={onDone}
           onSelect={onSelect}
