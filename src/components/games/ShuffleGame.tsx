@@ -3,11 +3,11 @@ import { GameHud, kidSrc, Lives, pickOne, StartCover, useGameState } from './par
 
 /**
  * "หลานอยู่ไหน?": a kid hides under one of three boxes, the boxes swap around, tap the right one.
- * Every round has more swaps and faster ones. 10 rounds, 3 lives, +3 for each right guess.
+ * Every round has more swaps and faster ones. 5 rounds, 3 lives, +6 for each right guess (30 max).
  */
-const ROUNDS = 10
+const ROUNDS = 5
 const LIVES = 3
-const POINTS = 3
+const POINTS = 6
 const BOXES = 3
 
 type Phase = 'ready' | 'show' | 'cover' | 'shuffle' | 'pick' | 'reveal'
@@ -38,8 +38,9 @@ export default function ShuffleGame({ onEnd, onQuit }: { onEnd: (score: number) 
     await wait(1300)
     set({ lifted: false, phase: 'cover' })
     await wait(550)
-    const swaps = 3 + round
-    const dur = Math.max(0.2, 0.55 - round * 0.035)
+    // harder every round: 4, 6, 8, 10, 12 swaps, each faster (0.55 s → 0.23 s)
+    const swaps = 2 + round * 2
+    const dur = Math.max(0.2, 0.55 - (round - 1) * 0.08)
     set({ phase: 'shuffle', dur })
     for (let i = 0; i < swaps; i++) {
       const a = Math.floor(Math.random() * BOXES)
