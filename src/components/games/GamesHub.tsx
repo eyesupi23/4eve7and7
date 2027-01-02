@@ -33,7 +33,7 @@ const GAMES: { id: GameId; name: string; text: string; time: string; color: stri
     icon: <span className="relative block size-full"><span className="px-frame-flat absolute top-0 right-0 grid size-[64%] place-items-center bg-white"><FoodIcon food="ramen" className="w-[72%]" /></span><span className="absolute bottom-[6%] left-[10%] size-2.5 border-2 border-ink bg-white" /></span>,
   },
   {
-    id: 'shuffle', name: 'หลานอยู่ไหน?', text: 'จำกล่องที่หลานซ่อน กล่องสลับแล้วแตะให้ถูก', time: '1 นาที', color: '#fdf0e6',
+    id: 'shuffle', name: 'หลานอยู่ไหน?', text: 'จำกล่องที่หลานซ่อน กล่องสลับแล้วแตะให้ถูก', time: '30 วิ', color: '#fdf0e6',
     icon: <span className="flex size-full items-end justify-center gap-[6%] pb-[10%]">{[0, 1, 2].map((i) => <span key={i} className="grid h-[52%] w-[28%] place-items-center border-2 border-ink bg-[#e0ad84] text-sm font-bold text-ink/60" style={{ translate: i === 1 ? '0 -18%' : undefined }}>?</span>)}</span>,
   },
   {
