@@ -14,6 +14,7 @@ npm run build    # ได้ไฟล์เว็บในโฟลเดอร�
 ### 1. Supabase
 1. สร้างโปรเจกต์ใหม่ที่ supabase.com
 2. **SQL Editor** → วางไฟล์ `supabase/schema.sql` ทั้งไฟล์ → Run (รันครั้งเดียวตอนโปรเจกต์ยังว่าง)
+   แล้ววาง `supabase/race.sql` ต่อ → Run (ระบบแข่งวิ่ง รันซ้ำได้ไม่พัง)
 3. **Authentication → Sign In / Providers** → เปิด **Allow anonymous sign-ins**
 4. **Project Settings → API** → คัดลอก Project URL และ anon (publishable) key
 5. **ตั้งรหัสแอดมิน** (ไฟล์ schema ใส่รหัสสุ่มไว้ ต้องตั้งเอง และอย่าเขียนรหัสจริงลงในไฟล์ที่ขึ้น git) รันใน SQL Editor:
