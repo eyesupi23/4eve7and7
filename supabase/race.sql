@@ -15,7 +15,8 @@ alter table public.profiles add column if not exists silver       int  not null 
 alter table public.profiles add column if not exists silver_today int  not null default 0;
 alter table public.profiles add column if not exists silver_day   date not null default current_date;
 
--- the one race (a single row, id = 1)
+-- the one race (a single row, id = 1). The goal is a secret: it lives in app_secrets ('race_goal'),
+-- which nobody can read; `goal` here stays 0.
 create table if not exists public.race (
   id          int primary key default 1 check (id = 1),
   started_at  timestamptz,
@@ -76,6 +77,7 @@ declare
   me public.profiles;
   r public.race;
   total int;
+  v_goal int;
 begin
   select * into me from profiles where id = auth.uid() for update;
   if me.id is null then raise exception 'not signed in'; end if;
@@ -87,12 +89,14 @@ begin
   update race_rooms set silver = silver + p_amount, updated_at = now() where room_id = p_room
     returning silver into total;
   if total is null then raise exception 'ไม่มีห้องนี้'; end if;
-  if total >= r.goal then
+  select value::int into v_goal from app_secrets where key = 'race_goal';
+  v_goal := coalesce(v_goal, 100000);
+  if total >= v_goal then
     update race set winner = p_room, finished_at = now() where id = 1;
   end if;
-  if p_amount >= 10 or total >= r.goal then
+  if p_amount >= 10 or total >= v_goal then
     insert into room_events (room_id, user_id, user_name, text)
-      values (p_room, me.id, me.name, 'หยอดเหรียญเงิน ×' || p_amount || case when total >= r.goal then ' ถึงเส้นชัย!' else '' end);
+      values (p_room, me.id, me.name, 'หยอดเหรียญเงิน ×' || p_amount || case when total >= v_goal then ' ถึงเส้นชัย!' else '' end);
   end if;
   return me.silver - p_amount;
 end $$;
@@ -108,11 +112,27 @@ begin
   end if;
   update profiles set silver = 0, silver_today = 0 where silver <> 0 or silver_today <> 0;
   update race_rooms set silver = 0, updated_at = now() where true;
+  insert into app_secrets (key, value) values ('race_goal', case when p_test then '100' else '100000' end)
+    on conflict (key) do update set value = excluded.value;
   update race set started_at = now(),
                   ends_at = now() + case when p_test then interval '10 minutes' else interval '24 hours' end,
-                  goal = case when p_test then 100 else 100000 end,
+                  goal = 0,
                   winner = null, finished_at = null
   where id = 1;
+end $$;
+
+-- admin: stop the race now / take the crown away. Back to "no race": no winner, every kid's
+-- silver and everybody's silver back to 0. A new race can be opened straight after.
+create or replace function public.clear_race(p_code text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  if not exists (select 1 from app_secrets where key = 'admin_code' and value = p_code) then
+    raise exception 'รหัสไม่ถูกต้อง';
+  end if;
+  update profiles set silver = 0, silver_today = 0 where silver <> 0 or silver_today <> 0;
+  update race_rooms set silver = 0, updated_at = now() where true;
+  update race set started_at = null, ends_at = null, winner = null, finished_at = null where id = 1;
 end $$;
 
 -- ---------------------------------------------------------------- security
@@ -125,8 +145,8 @@ drop policy if exists "read race rooms" on public.race_rooms;
 create policy "read race"       on public.race       for select to authenticated using (true);
 create policy "read race rooms" on public.race_rooms for select to authenticated using (true);
 
-revoke all on function public.claim_reward, public.donate_silver, public.start_race from public, anon;
-grant execute on function public.claim_reward, public.donate_silver, public.start_race to authenticated;
+revoke all on function public.claim_reward, public.donate_silver, public.start_race, public.clear_race from public, anon;
+grant execute on function public.claim_reward, public.donate_silver, public.start_race, public.clear_race to authenticated;
 
 -- live updates: the track moves for everyone
 do $$ begin
