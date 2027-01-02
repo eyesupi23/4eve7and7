@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { CHARACTERS, frameAt, getChar, type CharId } from '../../sprites'
 import { pixelSrc } from '../../pixel'
-import { backend, type Profile } from '../../data/backend'
+import { backend, countToday, type Profile } from '../../data/backend'
 import { DAILY_COIN_CAP, GAME_COIN_CAP } from '../../data/rules'
-import { Coin, FoodIcon } from '../Icons'
+import { Coin, FoodIcon, SilverCoin } from '../Icons'
 import { PixelButton } from '../ui'
 import CatchGame from './CatchGame'
 import MemoryGame from './MemoryGame'
@@ -48,17 +48,21 @@ const randomKid = (not?: CharId) => {
   return pool[Math.floor(Math.random() * pool.length)].id
 }
 
-export default function GamesHub({ profile }: { profile: Profile; char?: CharId }) {
+export default function GamesHub({ profile, raceLive = false }: { profile: Profile; char?: CharId; raceLive?: boolean }) {
   const [game, setGame] = useState<GameId | null>(null)
   // the kid who plays the catch game and cheers on the results, picked again every round
   const [char, setChar] = useState<CharId>(() => randomKid())
   const [round, setRound] = useState(0)
-  const [result, setResult] = useState<{ score: number; coins: number } | null>(null)
-  const left = Math.max(0, DAILY_COIN_CAP - profile.earnedToday)
+  const [result, setResult] = useState<{ score: number; gold: number; silver: number } | null>(null)
+  // a count from an earlier day is 0 (the server only resets it at the next payout)
+  const goldLeft = Math.max(0, DAILY_COIN_CAP - countToday(profile.earnedToday, profile.day))
+  // silver: only while a race is on, with its own daily cap
+  const silverLeft = raceLive ? Math.max(0, DAILY_COIN_CAP - countToday(profile.silverToday, profile.silverDay)) : 0
+  const left = Math.max(goldLeft, silverLeft)
 
   const end = useCallback(async (score: number) => {
-    const coins = await backend.reward(game ?? 'game', score)
-    setResult({ score, coins })
+    const r = await backend.reward(game ?? 'game', score)
+    setResult({ score, ...r })
   }, [game])
 
   const play = (id: GameId) => {
@@ -86,8 +90,13 @@ export default function GamesHub({ profile }: { profile: Profile; char?: CharId 
     <div className="mx-auto w-full max-w-3xl">
       {/* coins left today */}
       <p className="mb-4 flex flex-wrap items-center justify-center gap-x-2 text-center text-sm font-semibold">
-        <Coin className="w-4" /> เก็บสะสมได้สูงสุด {GAME_COIN_CAP} เหรียญต่อรอบ · วันนี้เก็บได้อีก {left}
+        <Coin className="w-4" /> เก็บสะสมได้สูงสุด {GAME_COIN_CAP} เหรียญต่อรอบ · วันนี้เก็บได้อีก {goldLeft}
       </p>
+      {raceLive && (
+        <p className="-mt-2 mb-4 flex flex-wrap items-center justify-center gap-x-2 text-center text-sm font-semibold">
+          <SilverCoin className="w-4" /> ช่วงแข่ง: ได้เหรียญเงินเท่าเหรียญทอง · วันนี้เก็บได้อีก {silverLeft}
+        </p>
+      )}
 
       <ul className="grid grid-cols-2 gap-3 sm:gap-5">
         {GAMES.map((g) => (
@@ -121,7 +130,7 @@ export default function GamesHub({ profile }: { profile: Profile; char?: CharId 
                 {game === 'missing' && <MissingGame key={round} onEnd={end} onQuit={back} />}
               </>
             ) : (
-              <Results score={result.score} coins={result.coins} char={char} capped={result.coins < Math.min(GAME_COIN_CAP, result.score)} canPlay={left > 0} onAgain={() => play(game)} onBack={back} />
+              <Results score={result.score} coins={result.gold} silver={raceLive || result.silver > 0 ? result.silver : null} char={char} capped={result.gold < Math.min(GAME_COIN_CAP, result.score)} canPlay={left > 0} onAgain={() => play(game)} onBack={back} />
             )}
           </div>
         </div>
@@ -132,8 +141,9 @@ export default function GamesHub({ profile }: { profile: Profile; char?: CharId 
 
 const CONFETTI_COLORS = ['#f2c14e', '#e9a0b4', '#9fc0da', '#a8bf9c', '#c9a6e0', '#f0a77a']
 
-function Results({ score, coins, char, capped, canPlay, onAgain, onBack }: {
-  score: number; coins: number; char: CharId; capped: boolean; canPlay: boolean; onAgain: () => void; onBack: () => void
+function Results({ score, coins, silver, char, capped, canPlay, onAgain, onBack }: {
+  /** silver: null when there is no race */
+  score: number; coins: number; silver: number | null; char: CharId; capped: boolean; canPlay: boolean; onAgain: () => void; onBack: () => void
 }) {
   const stars = score >= 20 ? 3 : score >= 10 ? 2 : score > 0 ? 1 : 0
   const line = ['ไม่เป็นไรน้า ลองใหม่!', 'เกือบแล้ว อีกนิดเดียว~', 'เยี่ยมไปเลย~', 'เก่งที่สุดเลย!'][stars]
@@ -182,7 +192,7 @@ function Results({ score, coins, char, capped, canPlay, onAgain, onBack }: {
           {stars >= 2 && <span className="absolute top-0 right-0 animate-twinkle text-xl text-[#d9607e]">♥</span>}
         </div>
 
-        <div className="mx-auto mb-4 grid max-w-[16rem] grid-cols-2 gap-2">
+        <div className={`mx-auto mb-4 grid gap-2 ${silver === null ? 'max-w-[16rem] grid-cols-2' : 'max-w-[20rem] grid-cols-3'}`}>
           <div className="px-frame-flat bg-white py-2">
             <p className="text-xs font-semibold opacity-70">คะแนน</p>
             <p className="text-3xl font-bold leading-none">{score}</p>
@@ -193,6 +203,14 @@ function Results({ score, coins, char, capped, canPlay, onAgain, onBack }: {
               <Coin className="w-6 animate-pop" /> {coins}
             </p>
           </div>
+          {silver !== null && (
+            <div className="px-frame-flat bg-[#eef1f5] py-2">
+              <p className="text-xs font-semibold opacity-70">เหรียญเงิน</p>
+              <p className="flex items-center justify-center gap-1 text-3xl font-bold leading-none">
+                <SilverCoin className="w-6 animate-pop" /> {silver}
+              </p>
+            </div>
+          )}
         </div>
         {capped && <p className="mb-3 text-xs opacity-70">เก็บเหรียญครบโควตาวันนี้แล้ว พรุ่งนี้มาใหม่นะ</p>}
 
