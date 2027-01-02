@@ -5,7 +5,7 @@ import Welcome, { WELCOME_SEEN, WelcomedContext } from './components/Welcome'
 import RoomView from './components/RoomView'
 import GamesHub from './components/games/GamesHub'
 import { Coin, Crown } from './components/Icons'
-import { SilverCount } from './components/Race'
+import { RacePage, SilverCount } from './components/Race'
 import { raceStatus, raceWinner } from './data/race'
 import { PixelButton } from './components/ui'
 import { backend, useBackend } from './data/backend'
@@ -14,12 +14,13 @@ import { pixelateAll } from './pixel'
 import { features } from './config/features'
 
 /** screens live in the URL hash, so the back button works and a room can be linked to */
-type Screen = { name: 'lobby' } | { name: 'room'; room: CharId } | { name: 'games' }
+type Screen = { name: 'lobby' } | { name: 'room'; room: CharId } | { name: 'games' } | { name: 'race' }
 
 function readHash(): Screen {
   const [, a, b] = window.location.hash.split('/')
   if (a === 'room' && CHARACTERS.some((c) => c.id === b)) return { name: 'room', room: b as CharId }
   if (a === 'games') return { name: 'games' }
+  if (a === 'race') return { name: 'race' }
   return { name: 'lobby' }
 }
 
@@ -92,7 +93,7 @@ export default function App() {
           </PixelButton>
           <h1 className="flex items-center gap-2 text-[clamp(22px,4vw,30px)] font-bold leading-none">
             {screen.name === 'room' && champ === screen.room && <Crown className="w-7" />}
-            {screen.name === 'room' ? `${getChar(screen.room).defaultName}'S ROOM` : 'GAME ROOM'}
+            {screen.name === 'room' ? `${getChar(screen.room).defaultName}'S ROOM` : screen.name === 'race' ? 'RACE' : 'GAME ROOM'}
           </h1>
         </div>
         <div className="flex items-center gap-2">
@@ -132,10 +133,12 @@ export default function App() {
         <Loading text={loadError ? 'เชื่อมต่อบ้านไม่ได้ ลองรีเฟรชอีกครั้งน้า' : undefined} />
       ) : screen.name === 'room' ? (
         <RoomView key={screen.room} roomId={screen.room} room={rooms[screen.room]} profile={profile} race={race} />
+      ) : screen.name === 'race' ? (
+        <RacePage race={race} onRoom={(id) => go(`#/room/${id}`)} />
       ) : screen.name === 'games' ? (
         <GamesHub profile={profile} char={lastRoom} raceLive={raceLive} />
       ) : (
-        <Lobby rooms={rooms} coins={profile.coins} silver={profile.silver} race={race} onEnter={(id) => go(`#/room/${id}`)} onGames={() => go('#/games')} onHelp={() => setHelpOpen(true)} welcomed={!showWelcome && !helpOpen} />
+        <Lobby rooms={rooms} coins={profile.coins} silver={profile.silver} race={race} onRace={() => go('#/race')} onEnter={(id) => go(`#/room/${id}`)} onGames={() => go('#/games')} onHelp={() => setHelpOpen(true)} welcomed={!showWelcome && !helpOpen} />
       )}
       </WelcomedContext.Provider>
       <Welcome open={showWelcome || helpOpen} again={helpOpen && !showWelcome} onEnter={closeWelcome} />
