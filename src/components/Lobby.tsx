@@ -3,7 +3,9 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { CHARACTERS, getChar, portrait, type CharId } from '../sprites'
 import type { RoomData } from '../data/backend'
 import { inHospital, moodLabel, needText, sulking, topNeed, type Need } from '../data/rules'
-import { Coin } from './Icons'
+import { Coin, Crown } from './Icons'
+import { RaceTrack, SilverCount } from './Race'
+import { raceStatus, raceWinner, type Race } from '../data/race'
 import { Portrait } from './ui'
 import { miniKey, pixelSrc } from '../pixel'
 import {
@@ -28,6 +30,9 @@ import AdminReset, { useLongPress } from './AdminReset'
 interface Props {
   rooms: Record<CharId, RoomData>
   coins: number
+  /** race silver (shown while a race is on) */
+  silver: number
+  race: Race
   onEnter: (room: CharId) => void
   onGames: () => void
   /** open the how-to-play window again */
@@ -63,7 +68,9 @@ const GROUND_RIGHT: Slot[] = ['peachy', 'beni']
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** the front page: a cosy two-floor house hall, one door per room, the pets sitting on the rug */
-export default function Lobby({ rooms, coins, onEnter, onGames, onHelp, welcomed }: Props) {
+export default function Lobby({ rooms, coins, silver, race, onEnter, onGames, onHelp, welcomed }: Props) {
+  const raceLive = raceStatus(race.info) === 'live'
+  const champ = raceWinner(race)
   const [adminOpen, setAdminOpen] = useState(false)
   const adminHold = useLongPress(() => setAdminOpen(true))
   const christmas = isChristmas()
@@ -80,7 +87,7 @@ export default function Lobby({ rooms, coins, onEnter, onGames, onHelp, welcomed
   }
 
   const door = (slot: Slot, size: 'big' | 'small', lamps: boolean) => (
-    <Door key={slot} slot={slot} room={slot === 'games' ? undefined : rooms[slot]} open={opening === slot} size={size} lamps={lamps} onClick={() => go(slot)} />
+    <Door key={slot} slot={slot} room={slot === 'games' ? undefined : rooms[slot]} open={opening === slot} size={size} lamps={lamps} crown={slot === champ} onClick={() => go(slot)} />
   )
 
   return (
@@ -119,6 +126,7 @@ export default function Lobby({ rooms, coins, onEnter, onGames, onHelp, welcomed
           >
             <Coin className="w-5" /> {coins}
           </span>
+          {raceLive && <SilverCount silver={silver} className="px-frame-flat h-9 bg-paper px-2.5 text-base sm:h-10 sm:text-lg" />}
         </div>
 
         {/* windows + picture frames */}
@@ -138,6 +146,11 @@ export default function Lobby({ rooms, coins, onEnter, onGames, onHelp, welcomed
           </p>
           <p className="mt-2 text-sm font-semibold opacity-75 sm:text-lg">ช่วยกันดูแลเด็กๆ ตอนฟีฟไม่อยู่หน่อยน้าาาา~</p>
         </header>
+
+        {/* the kids' race (while it's on, and for a while after) */}
+        <div className="relative z-10">
+          <RaceTrack race={race} />
+        </div>
 
         {/* hall: mezzanine + ground floor */}
         <section aria-label="ประตูห้องต่าง ๆ" className="relative z-10 mt-8 flex flex-1 flex-col justify-end">
@@ -184,7 +197,7 @@ export default function Lobby({ rooms, coins, onEnter, onGames, onHelp, welcomed
         </section>
 
         {/* wooden floor + rug + the pets sitting around the table */}
-        <Floor rooms={rooms} christmas={christmas} welcomed={welcomed} />
+        <Floor rooms={rooms} christmas={christmas} welcomed={welcomed} champ={champ} />
       </div>
       <AdminReset open={adminOpen} onClose={() => setAdminOpen(false)} />
     </div>
@@ -205,8 +218,8 @@ function WallLamp() {
   )
 }
 
-function Door({ slot, room, open, size, lamps, onClick }: {
-  slot: Slot; room?: RoomData; open: boolean; size: 'big' | 'small'; lamps: boolean; onClick: () => void
+function Door({ slot, room, open, size, lamps, crown, onClick }: {
+  slot: Slot; room?: RoomData; open: boolean; size: 'big' | 'small'; lamps: boolean; crown: boolean; onClick: () => void
 }) {
   const christmas = isChristmas()
   const isGames = slot === 'games'
@@ -235,6 +248,8 @@ function Door({ slot, room, open, size, lamps, onClick }: {
           <span className="h-2 w-0.5 bg-wood-dark" />
         </span>
         {christmas && <Holly className="absolute -top-0.5 -right-2 z-10 w-5 sm:w-6" />}
+        {/* the race winner's crown, on top of its sign */}
+        {crown && <Crown className="absolute -top-3 left-1/2 z-10 w-6 -translate-x-1/2 drop-shadow-[1px_1px_0_rgb(74_53_48/0.4)] sm:-top-4 sm:w-8" />}
         <span className="px-frame-flat flex min-h-8 items-center justify-center gap-0.5 bg-paper px-1 py-1 text-center text-[10px] leading-tight font-bold whitespace-nowrap text-ink sm:min-h-9 sm:gap-1.5 sm:px-2.5 sm:text-[15px]">
           <span className={statusColor}>
             {hosp ? (
@@ -452,7 +467,7 @@ function useVoicePlayer() {
   return { playing, toggle }
 }
 
-function Floor({ rooms, christmas, welcomed }: { rooms: Record<CharId, RoomData>; christmas: boolean; welcomed: boolean }) {
+function Floor({ rooms, christmas, welcomed, champ }: { rooms: Record<CharId, RoomData>; christmas: boolean; welcomed: boolean; champ: CharId | null }) {
   const tick = useCaller()
   const voice = useVoicePlayer()
   // a queue that lists members with a needy pet twice, so they speak up more often
@@ -543,6 +558,11 @@ function Floor({ rooms, christmas, welcomed }: { rooms: Record<CharId, RoomData>
                       style={{ height: `${(HALL_SCALE[m.pet] ?? 1) * 100}%`, animationDelay: `${(i % 3) * 0.18 + 0.8}s` }}
                     />
                     {s?.asleep && <span className="absolute -top-2 right-0 animate-bob text-xs font-bold text-[#7d7aa6] sm:text-sm">z z</span>}
+                    {champ === m.pet && (
+                      <span className="absolute left-1/2 block w-5 -translate-x-1/2 sm:w-8" style={{ bottom: `${(HALL_SCALE[m.pet] ?? 1) * 100 - 8}%` }}>
+                        <Crown className="block w-full" />
+                      </span>
+                    )}
                     {need && <span className="absolute top-0 right-1 size-2 animate-twinkle bg-[#d9607e] sm:size-3" />}
                   </span>
                 </div>
