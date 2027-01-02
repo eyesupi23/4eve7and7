@@ -5,7 +5,7 @@
  *          false = เว็บเปิดปกติ
  */
 export const maintenance = {
-  enabled: true as boolean,
+  enabled: false as boolean,
   /** หัวข้อบนป้ายแขวนผนัง */
   title: 'บ้านปิดปรับปรุงing',
   /** ข้อความใต้ป้าย ขึ้นบรรทัดใหม่ด้วย \n */
