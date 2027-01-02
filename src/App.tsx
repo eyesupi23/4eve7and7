@@ -4,7 +4,9 @@ import Loading from './components/Loading'
 import Welcome, { WELCOME_SEEN, WelcomedContext } from './components/Welcome'
 import RoomView from './components/RoomView'
 import GamesHub from './components/games/GamesHub'
-import { Coin } from './components/Icons'
+import { Coin, Crown } from './components/Icons'
+import { SilverCount } from './components/Race'
+import { raceStatus, raceWinner } from './data/race'
 import { PixelButton } from './components/ui'
 import { backend, useBackend } from './data/backend'
 import { CHARACTERS, getChar, preload, type CharId } from './sprites'
@@ -26,7 +28,9 @@ const go = (hash: string) => {
 }
 
 export default function App() {
-  const { profile, rooms } = useBackend()
+  const { profile, rooms, race } = useBackend()
+  const raceLive = raceStatus(race.info) === 'live'
+  const champ = raceWinner(race)
   const [screen, setScreen] = useState<Screen>(readHash)
   const [lastRoom, setLastRoom] = useState<CharId>('beni')
   const [ready, setReady] = useState(false)
@@ -86,7 +90,8 @@ export default function App() {
           <PixelButton onClick={() => go('#/')} label="กลับไปโถงบ้าน">
             ◀ กลับ
           </PixelButton>
-          <h1 className="text-[clamp(22px,4vw,30px)] font-bold leading-none">
+          <h1 className="flex items-center gap-2 text-[clamp(22px,4vw,30px)] font-bold leading-none">
+            {screen.name === 'room' && champ === screen.room && <Crown className="w-7" />}
             {screen.name === 'room' ? `${getChar(screen.room).defaultName}'S ROOM` : 'GAME ROOM'}
           </h1>
         </div>
@@ -94,6 +99,7 @@ export default function App() {
           <span className="flex min-h-11 items-center gap-2 border-2 border-ink bg-white px-3 font-bold shadow-[3px_3px_0_#4a3530]" aria-label={`มี ${profile.coins} เหรียญ`}>
             <Coin className="w-5" /> {profile.coins}
           </span>
+          {raceLive && <SilverCount silver={profile.silver} className="min-h-11 border-2 border-ink bg-white px-3 shadow-[3px_3px_0_#4a3530]" />}
           {!features.playerName ? null : editing ? (
             <input
               aria-label="ชื่อของเรา"
@@ -125,11 +131,11 @@ export default function App() {
       {!ready ? (
         <Loading text={loadError ? 'เชื่อมต่อบ้านไม่ได้ ลองรีเฟรชอีกครั้งน้า' : undefined} />
       ) : screen.name === 'room' ? (
-        <RoomView key={screen.room} roomId={screen.room} room={rooms[screen.room]} profile={profile} />
+        <RoomView key={screen.room} roomId={screen.room} room={rooms[screen.room]} profile={profile} race={race} />
       ) : screen.name === 'games' ? (
-        <GamesHub profile={profile} char={lastRoom} />
+        <GamesHub profile={profile} char={lastRoom} raceLive={raceLive} />
       ) : (
-        <Lobby rooms={rooms} coins={profile.coins} onEnter={(id) => go(`#/room/${id}`)} onGames={() => go('#/games')} onHelp={() => setHelpOpen(true)} welcomed={!showWelcome && !helpOpen} />
+        <Lobby rooms={rooms} coins={profile.coins} silver={profile.silver} race={race} onEnter={(id) => go(`#/room/${id}`)} onGames={() => go('#/games')} onHelp={() => setHelpOpen(true)} welcomed={!showWelcome && !helpOpen} />
       )}
       </WelcomedContext.Provider>
       <Welcome open={showWelcome || helpOpen} again={helpOpen && !showWelcome} onEnter={closeWelcome} />
