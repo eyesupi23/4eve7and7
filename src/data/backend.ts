@@ -14,6 +14,7 @@ import {
   type PetAction, type RoomState,
 } from './rules'
 import { testCaseRooms } from './testCases'
+import { emptyTotals, raceStatus, RACE_GOAL, RACE_HOURS, TEST_RACE, type Race } from './race'
 import { createSupabaseBackend } from './supabaseBackend'
 
 export interface Profile {
@@ -23,6 +24,22 @@ export interface Profile {
   /** coins earned from games on `day` */
   earnedToday: number
   day: string
+  /** silver for the race: only earned while a race is on, reset when the next one opens */
+  silver: number
+  /** silver earned from games on `silverDay` (same daily cap as gold) */
+  silverToday: number
+  silverDay: string
+}
+
+/** the day the daily caps count by (UTC, the same as the server's current_date) */
+export const capDay = () => new Date().toISOString().slice(0, 10)
+/** a daily count that still belongs to today (a count from an earlier day is 0) */
+export const countToday = (n: number, day: string) => (day === capDay() ? n : 0)
+
+/** what a mini-game paid */
+export interface Reward {
+  gold: number
+  silver: number
 }
 
 export interface RoomEvent {
@@ -52,10 +69,16 @@ export interface Backend {
   rename(name: string): Promise<Result>
   act(room: CharId, action: PetAction): Promise<Result>
   buy(room: CharId, food: FoodId, qty: number): Promise<Result>
-  /** pay out a mini-game; returns the coins actually granted (daily cap) */
-  reward(game: string, score: number): Promise<number>
+  /** pay out a mini-game; returns the gold (and, in a race, silver) actually granted (daily caps) */
+  reward(game: string, score: number): Promise<Reward>
   /** admin only: every kid back to full (100 on every gauge), awake, clean, no hospital / sulking */
   resetAll(code: string): Promise<Result>
+  /** the race (see race.ts) */
+  race(): Race
+  /** drop your silver into a kid's room (only while a race is on) */
+  donate(room: CharId, amount: number): Promise<Result>
+  /** admin only: open a race (everything starts from 0); `test` = a short try-out race */
+  startRace(code: string, test?: boolean): Promise<Result>
 }
 
 /**
@@ -70,9 +93,10 @@ const ADMIN_CODE = (import.meta.env.VITE_LOCAL_ADMIN_CODE as string | undefined)
 
 const ROOMS_KEY = 'pet-rooms-v1'
 const PROFILE_KEY = 'pet-profile-v1'
+const RACE_KEY = 'pet-race-v1'
 const MAX_EVENTS = 30
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = capDay
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
 
 function emptyStock(): Stock {
@@ -150,6 +174,9 @@ function fixProfile(p: Partial<Profile> | null): Profile {
     coins: START_COINS,
     earnedToday: 0,
     day: d,
+    silver: 0,
+    silverToday: 0,
+    silverDay: d,
   }
   if (!p) return base
   const out: Profile = {
@@ -158,12 +185,32 @@ function fixProfile(p: Partial<Profile> | null): Profile {
     coins: Math.max(0, Math.floor(Number(p.coins) || 0)),
     earnedToday: Math.max(0, Number(p.earnedToday) || 0),
     day: typeof p.day === 'string' ? p.day : d,
+    silver: Math.max(0, Math.floor(Number(p.silver) || 0)),
+    silverToday: Math.max(0, Number(p.silverToday) || 0),
+    silverDay: typeof p.silverDay === 'string' ? p.silverDay : d,
   }
   if (out.day !== d) {
     out.day = d
     out.earnedToday = 0
   }
+  if (out.silverDay !== d) {
+    out.silverDay = d
+    out.silverToday = 0
+  }
   return out
+}
+
+function fixRace(raw: Partial<Race> | null): Race {
+  const totals = emptyTotals()
+  for (const id of Object.keys(totals) as CharId[]) {
+    const t = raw?.totals?.[id]
+    if (t) totals[id] = { silver: Math.max(0, Math.floor(Number(t.silver) || 0)), at: Number(t.at) || 0 }
+  }
+  const i = raw?.info
+  const info = i && Number.isFinite(i.startedAt) && Number.isFinite(i.endsAt)
+    ? { startedAt: i.startedAt, endsAt: i.endsAt, goal: Number(i.goal) || RACE_GOAL, winner: i.winner ?? null, finishedAt: i.finishedAt ?? null }
+    : null
+  return { info, totals }
 }
 
 const ACTION_TEXT: Record<PetAction['type'], string> = {
@@ -185,6 +232,7 @@ export function createLocalBackend(): Backend {
   }
   let profile = fixProfile(readJSON(PROFILE_KEY))
   writeJSON(PROFILE_KEY, profile)
+  let race = fixRace(readJSON(RACE_KEY))
   const listeners = new Set<() => void>()
   const emit = () => listeners.forEach((fn) => fn())
 
@@ -192,6 +240,7 @@ export function createLocalBackend(): Backend {
   window.addEventListener('storage', (e) => {
     if (e.key === ROOMS_KEY) rooms = fixRooms(readJSON(ROOMS_KEY))
     else if (e.key === PROFILE_KEY) profile = fixProfile(readJSON(PROFILE_KEY))
+    else if (e.key === RACE_KEY) race = fixRace(readJSON(RACE_KEY))
     else return
     emit()
   })
@@ -211,6 +260,15 @@ export function createLocalBackend(): Backend {
     const res = fn(profile)
     if (res.ok) {
       writeJSON(PROFILE_KEY, profile)
+      emit()
+    }
+    return res
+  }
+  const updateRace = (fn: (r: Race) => Result): Result => {
+    race = fixRace(readJSON(RACE_KEY) ?? race)
+    const res = fn(race)
+    if (res.ok) {
+      writeJSON(RACE_KEY, race)
       emit()
     }
     return res
@@ -293,14 +351,79 @@ export function createLocalBackend(): Backend {
     },
 
     async reward(_game, score) {
-      let granted = 0
+      const out = { gold: 0, silver: 0 }
+      race = fixRace(readJSON(RACE_KEY) ?? race)
+      const live = raceStatus(race.info) === 'live'
       updateProfile((p) => {
-        granted = Math.max(0, Math.min(GAME_COIN_CAP, Math.floor(score), DAILY_COIN_CAP - p.earnedToday))
-        p.coins += granted
-        p.earnedToday += granted
+        out.gold = Math.max(0, Math.min(GAME_COIN_CAP, Math.floor(score), DAILY_COIN_CAP - p.earnedToday))
+        p.coins += out.gold
+        p.earnedToday += out.gold
+        // silver only while a race is on
+        if (live) {
+          out.silver = Math.max(0, Math.min(GAME_COIN_CAP, Math.floor(score), DAILY_COIN_CAP - p.silverToday))
+          p.silver += out.silver
+          p.silverToday += out.silver
+        }
         return { ok: true }
       })
-      return granted
+      return out
+    },
+
+    race: () => race,
+
+    async donate(roomId, amount) {
+      const n = Math.floor(amount)
+      race = fixRace(readJSON(RACE_KEY) ?? race)
+      if (raceStatus(race.info) !== 'live') return { ok: false, reason: 'ตอนนี้ไม่มีการแข่งขันน้า' }
+      if (!(n >= 1)) return { ok: false, reason: 'จำนวนไม่ถูกต้อง' }
+      const paid = updateProfile((p) => {
+        if (p.silver < n) return { ok: false, reason: 'เหรียญเงินไม่พอ' }
+        p.silver -= n
+        return { ok: true }
+      })
+      if (!paid.ok) return paid
+      let total = 0
+      updateRace((r) => {
+        const t = r.totals[roomId]
+        t.silver += n
+        t.at = Date.now()
+        total = t.silver
+        if (r.info && total >= r.info.goal && !r.info.winner) {
+          r.info.winner = roomId
+          r.info.finishedAt = Date.now()
+        }
+        return { ok: true }
+      })
+      const goal = race.info?.goal ?? RACE_GOAL
+      if (n >= 10 || total >= goal) {
+        updateRooms((all) => {
+          log(all[roomId], `หยอดเหรียญเงิน ×${n}${total >= goal ? ' ถึงเส้นชัย!' : ''}`)
+          return { ok: true }
+        })
+      }
+      return { ok: true }
+    },
+
+    async startRace(code, test = false) {
+      if (!ADMIN_CODE || code !== ADMIN_CODE) return { ok: false, reason: '❌️❌️❌️❌️❌️❌️❌️' }
+      // offline there is only this player: their silver starts from 0 too
+      updateProfile((p) => {
+        p.silver = 0
+        p.silverToday = 0
+        return { ok: true }
+      })
+      const now = Date.now()
+      return updateRace((r) => {
+        r.totals = emptyTotals()
+        r.info = {
+          startedAt: now,
+          endsAt: now + (test ? TEST_RACE.minutes * 60_000 : RACE_HOURS * 3_600_000),
+          goal: test ? TEST_RACE.goal : RACE_GOAL,
+          winner: null,
+          finishedAt: null,
+        }
+        return { ok: true }
+      })
     },
   }
 }
@@ -332,5 +455,5 @@ export function useBackend(tickMs = 1000) {
   const rooms = Object.fromEntries(
     (Object.keys(raw) as CharId[]).map((id) => [id, { ...raw[id], state: advance(raw[id].state, now) }]),
   ) as Record<CharId, RoomData>
-  return { profile: backend.profile(), rooms }
+  return { profile: backend.profile(), rooms, race: backend.race() }
 }
