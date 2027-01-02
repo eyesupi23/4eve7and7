@@ -7,6 +7,7 @@
 -- advance them locally between writes with the same numbers (rules.ts → advance()).
 --
 -- Suggested auth: Supabase anonymous sign-in (players can upgrade to email later).
+-- Then run supabase/race.sql (the kids' race: silver coins, the track, the crown).
 -- ============================================================================
 
 -- ---------------------------------------------------------------- tables
