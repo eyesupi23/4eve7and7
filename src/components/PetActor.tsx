@@ -3,7 +3,7 @@ import { canWave, frameAt, getChar, poseFrames, type CharId, type Pose } from '.
 import { pixelSize, pixelSrc, sleepKey, SPRITE_H } from '../pixel'
 import { mood, needText, sulkText, sulking, topNeed, type RoomState } from '../data/rules'
 import type { FoodId } from '../data/foods'
-import { Ball, FoodIcon, Heart, Poop, Soap } from './Icons'
+import { Ball, Crown, FoodIcon, Heart, Poop, Soap } from './Icons'
 
 export type ActionType = 'feed' | 'play' | 'clean'
 /** what the buttons ask the pet to act out ('refuse' just shakes its head and says why) */
@@ -36,6 +36,8 @@ interface Props {
   selected: boolean
   /** show the little arrow over the selected pet (not needed when it is alone) */
   marker?: boolean
+  /** won the last race: wears a crown */
+  crown?: boolean
   action: Action | null
   onDone: (pet: CharId, type: ActionType | 'pet', food?: FoodId) => void
   onSelect: (pet: CharId) => void
@@ -77,7 +79,7 @@ const SLEEP_FRAME_SEC = 1.2
 let pid = 0
 
 /** one pet living in the room: its own behaviour loop, props and effects */
-export default function PetActor({ room, name, lane, slot, metrics, selected, marker = true, action, onDone, onSelect }: Props) {
+export default function PetActor({ room, name, lane, slot, metrics, selected, marker = true, crown = false, action, onDone, onSelect }: Props) {
   const saveRef = useRef(room)
   saveRef.current = room
   const laneRef = useRef(lane)
@@ -434,7 +436,8 @@ export default function PetActor({ room, name, lane, slot, metrics, selected, ma
   const z = 100 - Math.round(lane.bottom)
   const isWave = !!char.wave && view.src === char.wave
   // never mirror its own sleeping animation either: the zz drawn in it would read backwards
-  const noMirror = !!char.noFlip || !!char.poses.sleep?.includes(view.src) || !!char.poses.fallAsleep?.includes(view.src)
+  const lyingDown = !!char.poses.sleep?.includes(view.src) || !!char.poses.fallAsleep?.includes(view.src)
+  const noMirror = !!char.noFlip || lyingDown
   const shown = pixelSrc(view.src) ?? ''
   const px = pixelSize(view.src)
   // in 8-bit the picture keeps its own pixel height (the wave pose is a little shorter)
@@ -530,6 +533,13 @@ export default function PetActor({ room, name, lane, slot, metrics, selected, ma
               transform: `translateX(-50%) scaleX(${noMirror ? 1 : view.face}) rotate(${view.wob * view.face}deg) scaleY(${view.breathe})`,
               filter: md < 30 && !room.asleep ? 'saturate(0.6) brightness(0.97)' : undefined,
             }}
+          />
+        )}
+        {/* the race winner's crown: on its head, lower when it lies down in its own sleeping animation */}
+        {crown && shown && (
+          <Crown
+            className="pointer-events-none absolute left-1/2 -translate-x-1/2"
+            style={{ width: Math.max(18, petH * 0.26), bottom: `calc(${imgH} * ${lyingDown ? 0.5 : 0.9})` }}
           />
         )}
       </button>
