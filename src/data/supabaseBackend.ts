@@ -12,6 +12,7 @@ import { CHARACTERS, getChar, type CharId } from '../sprites'
 import { FOODS, type FoodId } from './foods'
 import { advance, check, refusalText, type RoomState } from './rules'
 import type { Backend, Profile, RoomData, RoomEvent, Stock } from './backend'
+import { emptyTotals, type Race } from './race'
 
 const MAX_EVENTS = 30
 
@@ -32,7 +33,13 @@ type RoomRow = {
 }
 type StockRow = { room_id: CharId; food_id: FoodId; qty: number }
 type EventRow = { id: number; room_id: CharId; user_name: string; text: string; created_at: string }
-type ProfileRow = { id: string; name: string; coins: number; earned_today: number; earned_day: string }
+type ProfileRow = {
+  id: string; name: string; coins: number; earned_today: number; earned_day: string
+  // from race.sql (missing until it has been run)
+  silver?: number; silver_today?: number; silver_day?: string
+}
+type RaceRow = { id: number; started_at: string | null; ends_at: string | null; goal: number; winner: CharId | null; finished_at: string | null }
+type RaceRoomRow = { room_id: CharId; silver: number; updated_at: string }
 
 const ms = (t: string | null) => (t ? Date.parse(t) : null)
 
@@ -51,7 +58,10 @@ function toState(r: RoomRow): RoomState {
   }
 }
 const toEvent = (e: EventRow): RoomEvent => ({ id: String(e.id), userName: e.user_name, text: e.text, at: Date.parse(e.created_at) })
-const toProfile = (p: ProfileRow): Profile => ({ id: p.id, name: p.name, coins: p.coins, earnedToday: p.earned_today, day: p.earned_day })
+const toProfile = (p: ProfileRow): Profile => ({
+  id: p.id, name: p.name, coins: p.coins, earnedToday: p.earned_today, day: p.earned_day,
+  silver: p.silver ?? 0, silverToday: p.silver_today ?? 0, silverDay: p.silver_day ?? p.earned_day,
+})
 const emptyStock = () => Object.fromEntries(FOODS.map((f) => [f.id, 0])) as Stock
 
 export function createSupabaseBackend(url: string, key: string): Backend {
@@ -59,7 +69,30 @@ export function createSupabaseBackend(url: string, key: string): Backend {
   const listeners = new Set<() => void>()
   const emit = () => listeners.forEach((fn) => fn())
 
-  let me: Profile = { id: '', name: 'ผู้เลี้ยง', coins: 0, earnedToday: 0, day: '' }
+  let me: Profile = { id: '', name: 'ผู้เลี้ยง', coins: 0, earnedToday: 0, day: '', silver: 0, silverToday: 0, silverDay: '' }
+  let race: Race = { info: null, totals: emptyTotals() }
+  const putRace = (r: RaceRow) => {
+    race = {
+      ...race,
+      info: r.started_at && r.ends_at
+        ? { startedAt: Date.parse(r.started_at), endsAt: Date.parse(r.ends_at), goal: r.goal, winner: r.winner, finishedAt: ms(r.finished_at) }
+        : null,
+    }
+  }
+  const putRaceRoom = (r: RaceRoomRow) => {
+    if (!race.totals[r.room_id]) return
+    race = { ...race, totals: { ...race.totals, [r.room_id]: { silver: r.silver, at: Date.parse(r.updated_at) } } }
+  }
+  /** the race tables come from race.sql: until it has been run there is simply no race */
+  const loadRace = async () => {
+    const [{ data: r, error: e1 }, { data: rr, error: e2 }] = await Promise.all([
+      sb.from('race').select('*').eq('id', 1).maybeSingle(),
+      sb.from('race_rooms').select('*'),
+    ])
+    if (e1 || e2) return
+    if (r) putRace(r as RaceRow)
+    for (const x of (rr ?? []) as RaceRoomRow[]) putRaceRoom(x)
+  }
   const rooms = {} as Record<CharId, RoomData>
   for (const c of CHARACTERS) {
     rooms[c.id] = {
@@ -117,6 +150,7 @@ export function createSupabaseBackend(url: string, key: string): Backend {
       if (room) room.events = [toEvent(e), ...room.events].slice(0, MAX_EVENTS)
     }
     await loadStock()
+    await loadRace()
 
     // live: anyone's change to a room, its pantry or its log
     channel = sb
@@ -131,6 +165,17 @@ export function createSupabaseBackend(url: string, key: string): Backend {
           rooms[s.room_id].stock[s.food_id] = s.qty
           emit()
         }
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'race' }, (p) => {
+        const before = race.info?.startedAt
+        putRace(p.new as RaceRow)
+        emit()
+        // a new race: everybody's silver went back to 0
+        if (race.info?.startedAt !== before) loadProfile().then(emit, () => {})
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'race_rooms' }, (p) => {
+        putRaceRoom(p.new as RaceRoomRow)
+        emit()
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'room_events' }, (p) => {
         const e = p.new as EventRow
@@ -195,10 +240,39 @@ export function createSupabaseBackend(url: string, key: string): Backend {
 
     async reward(game, score) {
       const { data, error } = await sb.rpc('claim_reward', { p_game: game, p_score: Math.max(0, Math.floor(score)) })
-      if (error) return 0
+      if (error) return { gold: 0, silver: 0 }
       await loadProfile().catch(() => {})
       emit()
-      return Number(data) || 0
+      // {gold, silver} since race.sql; a plain number before it
+      if (data && typeof data === 'object') {
+        const d = data as { gold?: number; silver?: number }
+        return { gold: Number(d.gold) || 0, silver: Number(d.silver) || 0 }
+      }
+      return { gold: Number(data) || 0, silver: 0 }
+    },
+
+    race: () => race,
+
+    async donate(roomId, amount) {
+      const n = Math.floor(amount)
+      const { data, error } = await sb.rpc('donate_silver', { p_room: roomId, p_amount: n })
+      if (error) return { ok: false, reason: reason(error) }
+      me = { ...me, silver: Number(data) }
+      const t = race.totals[roomId]
+      // shown straight away; the realtime update brings the real total
+      race = { ...race, totals: { ...race.totals, [roomId]: { silver: t.silver + n, at: Date.now() } } }
+      await loadRace()
+      emit()
+      return { ok: true }
+    },
+
+    async startRace(code, test = false) {
+      const { error } = await sb.rpc('start_race', { p_code: code, p_test: test })
+      if (error) return { ok: false, reason: reason(error) }
+      race = { info: null, totals: emptyTotals() }
+      await Promise.all([loadRace(), loadProfile().catch(() => {})])
+      emit()
+      return { ok: true }
     },
 
     async resetAll(code) {
