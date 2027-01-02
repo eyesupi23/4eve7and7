@@ -41,7 +41,7 @@ interface Props {
   onSelect: (pet: CharId) => void
 }
 
-type Mode = 'wander' | 'idle' | 'goto' | 'eat' | 'play' | 'refuse' | 'clean' | 'happy' | 'sleep'
+type Mode = 'wander' | 'idle' | 'goto' | 'eat' | 'play' | 'refuse' | 'clean' | 'happy' | 'sleep' | 'wakeUp'
 
 interface Particle {
   id: number
@@ -70,6 +70,10 @@ const PIXEL_OVAL =
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
 const clampN = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n))
+/** speed of the getting-sleepy frames (sprites/fall-asleep/) */
+const FALL_ASLEEP_FPS = 2.2
+/** seconds each picture of its own sleep loop (sprites/sleep/) stays up: slow, like breathing */
+const SLEEP_FRAME_SEC = 1.2
 let pid = 0
 
 /** one pet living in the room: its own behaviour loop, props and effects */
@@ -94,6 +98,8 @@ export default function PetActor({ room, name, lane, slot, metrics, selected, ma
     idleFor: rand(0.5, 3),
     wave: false,
     woke: false,
+    /** just put to bed: play the getting-sleepy frames first */
+    dozeIn: false,
     hopAt: -1,
     lastZ: 0,
     lastCrumb: 0,
@@ -181,9 +187,22 @@ export default function PetActor({ room, name, lane, slot, metrics, selected, ma
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [action])
 
+  /** awake: say so and hop for joy */
+  const wokeUp = () => {
+    const p = pet.current
+    say('ตื่นแล้ว!', 1.6)
+    p.woke = true
+    p.hopAt = p.clock
+    setMode('happy')
+  }
+
   // fall asleep / wake up
+  const wasAsleep = useRef(room.asleep)
   useEffect(() => {
     const p = pet.current
+    // the getting-sleepy frames only when it's put to bed while we watch (not when the room opens on it asleep)
+    p.dozeIn = room.asleep && !wasAsleep.current
+    wasAsleep.current = room.asleep
     if (room.asleep) {
       p.carrot = null
       p.ball = null
@@ -191,10 +210,9 @@ export default function PetActor({ room, name, lane, slot, metrics, selected, ma
       p.pending = null
       setMode('sleep')
     } else if (p.mode === 'sleep') {
-      say('ตื่นแล้ว!', 1.6)
-      p.woke = true
-      p.hopAt = p.clock
-      setMode('happy')
+      // has getting-sleepy frames: play them backwards first (gets up), then the happy hop
+      if (charRef.current.poses.fallAsleep?.length) setMode('wakeUp')
+      else wokeUp()
     }
   }, [room.asleep])
 
@@ -313,6 +331,14 @@ export default function PetActor({ room, name, lane, slot, metrics, selected, ma
           p.face = Math.floor(p.t / 0.16) % 2 ? 1 : -1
           if (p.t > 1.2) setMode('idle')
           break
+        case 'wakeUp': {
+          // the getting-sleepy frames backwards: lying down → sitting up → standing
+          const intro = c.poses.fallAsleep ?? []
+          const i = Math.floor(p.t * FALL_ASLEEP_FPS)
+          if (i < intro.length) src = intro[intro.length - 1 - i]
+          else wokeUp()
+          break
+        }
         case 'happy':
           src = at(p.woke ? 'wake' : 'happy', p.t, 9)
           if (p.t > 1) {
@@ -322,15 +348,22 @@ export default function PetActor({ room, name, lane, slot, metrics, selected, ma
             p.wave = false
           }
           break
-        case 'sleep':
-          // eyes shut (falls back to the old sleep frame if the shut-eye picture isn't ready)
-          src = pixelSrc(sleepKey(c)) ? sleepKey(c) : at('sleep', p.clock, 2)
+        case 'sleep': {
+          // its own sleeping animation (sprites/sleep/, drawn with its own zz), else the
+          // standing picture with the eyes shut (or the old sleep frame until that's ready).
+          // Just put to bed: first the getting-sleepy frames (sprites/fall-asleep/), once
+          const ownSleep = !!c.poses.sleep?.length
+          const intro = c.poses.fallAsleep ?? []
+          const introAt = Math.floor(p.t * FALL_ASLEEP_FPS)
+          if (p.dozeIn && introAt < intro.length) src = intro[introAt]
+          else src = ownSleep ? at('sleep', p.clock, 1 / SLEEP_FRAME_SEC) : pixelSrc(sleepKey(c)) ? sleepKey(c) : at('sleep', p.clock, 2)
           breathe = 1 + Math.sin(p.clock * 2.2) * 0.03
-          if (p.clock - p.lastZ > 1.6) {
+          if (!ownSleep && p.clock - p.lastZ > 1.6) {
             p.lastZ = p.clock
             spawn('zzz', p.x + petW * 0.2 * p.face, floor - petH * 0.8, 1, 0)
           }
           break
+        }
       }
 
       p.x = clampN(p.x, minX, maxX)
@@ -400,6 +433,8 @@ export default function PetActor({ room, name, lane, slot, metrics, selected, ma
   const { m: area, petH, floor, petW } = dims()
   const z = 100 - Math.round(lane.bottom)
   const isWave = !!char.wave && view.src === char.wave
+  // never mirror its own sleeping animation either: the zz drawn in it would read backwards
+  const noMirror = !!char.noFlip || !!char.poses.sleep?.includes(view.src) || !!char.poses.fallAsleep?.includes(view.src)
   const shown = pixelSrc(view.src) ?? ''
   const px = pixelSize(view.src)
   // in 8-bit the picture keeps its own pixel height (the wave pose is a little shorter)
@@ -492,7 +527,7 @@ export default function PetActor({ room, name, lane, slot, metrics, selected, ma
               width: 'auto',
               left: '50%',
               transformOrigin: '50% 100%',
-              transform: `translateX(-50%) scaleX(${char.noFlip ? 1 : view.face}) rotate(${view.wob * view.face}deg) scaleY(${view.breathe})`,
+              transform: `translateX(-50%) scaleX(${noMirror ? 1 : view.face}) rotate(${view.wob * view.face}deg) scaleY(${view.breathe})`,
               filter: md < 30 && !room.asleep ? 'saturate(0.6) brightness(0.97)' : undefined,
             }}
           />
